@@ -129,6 +129,25 @@ export const orderSwaggerPaths = {
       responses: ok,
     },
   },
+  "/price-history": {
+    get: {
+      tags: ["Order"],
+      summary: "Riwayat harga per style order, termasuk harga bahan (MARKETING, PIMPINAN)",
+      parameters: [
+        {
+          name: "q",
+          in: "query",
+          required: true,
+          schema: { type: "string" },
+          description: "Kode barang, nama style, atau nama/kode buyer (contoh: BRT-KS atau Basic Tee)",
+        },
+      ],
+      responses: {
+        "200": { description: "Daftar riwayat harga, urut tanggal order terbaru" },
+        "422": { description: "ERR-VAL-01 (kata kunci kosong)" },
+      },
+    },
+  },
   "/buyers": {
     get: {
       tags: ["Buyer"],

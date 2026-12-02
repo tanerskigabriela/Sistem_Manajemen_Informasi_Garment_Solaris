@@ -144,9 +144,19 @@ export const listItemsQuery = z.object({
   q: z.string().trim().max(100).optional(),
 });
 
+// FSD 2.5 Riwayat Harga (SCR-07): kata kunci wajib (ERR-VAL-01)
+export const priceHistoryQuery = z.object({
+  q: z
+    .string({ required_error: MSG.REQUIRED })
+    .trim()
+    .min(1, MSG.REQUIRED)
+    .max(100),
+});
+
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type ListOrdersQuery = z.infer<typeof listOrdersQuery>;
 export type ListItemsQuery = z.infer<typeof listItemsQuery>;
+export type PriceHistoryQuery = z.infer<typeof priceHistoryQuery>;
 
 // ---------------------------------------------------------------------------
 // tolak, tarik, batal. Alasan kosong dicek di service supaya keluar ERR-VAL-06.
