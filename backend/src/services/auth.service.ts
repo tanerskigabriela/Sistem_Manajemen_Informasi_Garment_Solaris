@@ -92,6 +92,7 @@ function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
         { code: 'SCR-13', label: 'Hasil QC', path: '/qc' },
         { code: 'SCR-16', label: 'Pengiriman', path: '/pengiriman' },
         { code: 'SCR-18', label: 'Riwayat Pengiriman', path: '/riwayat-pengiriman' },
+        { code: 'SCR-15', label: 'Rekap Produksi', path: '/rekap' },
       ];
 
     case ROLE.MARKETING:
@@ -114,6 +115,7 @@ function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
         { code: 'SCR-13', label: 'Hasil QC', path: '/qc' },
         { code: 'SCR-16', label: 'Pengiriman', path: '/pengiriman' },
         { code: 'SCR-18', label: 'Riwayat Pengiriman', path: '/riwayat-pengiriman' },
+        { code: 'SCR-15', label: 'Rekap Produksi', path: '/rekap' },
       ];
 
     case ROLE.SPV:

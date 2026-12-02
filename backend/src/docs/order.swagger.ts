@@ -85,7 +85,7 @@ export const orderSwaggerTags = [
     name: "Shipment",
     description: "FSD 2.15 Catat Pengiriman dan Surat Jalan",
   },
-  { name: "Dashboard", description: "FSD 2.14 Dashboard Pimpinan" },
+  { name: "Dashboard", description: "FSD 2.14 Dashboard Pimpinan dan Rekap Produksi" },
 ];
 
 export const orderSwaggerPaths = {
@@ -453,6 +453,25 @@ export const orderSwaggerPaths = {
         },
       ],
       responses: ok,
+    },
+  },
+  "/dashboard/orders/{id}/styles": {
+    get: {
+      tags: ["Dashboard"],
+      summary: "Rincian style satu order: progres per tahap, % selesai, % reject, % waktu (PIMPINAN)",
+      parameters: idParam,
+      responses: ok,
+    },
+  },
+  "/reports/production": {
+    get: {
+      tags: ["Dashboard"],
+      summary: "Rekap produksi per order, style, dan tahap (PIMPINAN, PPIC)",
+      parameters: [
+        { name: "period", in: "query", required: true, schema: { type: "string", enum: ["HARIAN", "MINGGUAN", "BULANAN"] } },
+        { name: "date", in: "query", required: true, schema: { type: "string", format: "date" }, description: "Tanggal acuan" },
+      ],
+      responses: { "200": { description: "period, start, end, rows[]" }, "422": { description: "ERR-VAL-01" } },
     },
   },
 };
