@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Link,
+  Navigate,
   NavLink,
   Outlet,
   useLocation,
@@ -79,10 +80,12 @@ export function AppLayout() {
     }
   }
 
+  // Wajib ganti password setelah reset oleh Admin (ERR-AUTH-07)
+  if (user?.must_change_password && location.pathname !== '/ganti-password') {
+    return <Navigate to="/ganti-password" replace />;
+  }
+
   const unreadCount = user?.unread_notifications ?? 0;
-  const showPasswordBanner =
-    Boolean(user?.must_change_password) &&
-    location.pathname !== '/ganti-password';
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
@@ -235,21 +238,7 @@ export function AppLayout() {
 
         {/* Area Konten Utama */}
         <main className="min-w-0 flex-1 bg-canvas p-5 sm:p-7">
-          <div className="mx-auto max-w-6xl space-y-4">
-            {showPasswordBanner && (
-              <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning-bg px-4 py-3 text-xs font-medium text-ink">
-                <span>
-                  Password akun Anda baru direset oleh Administrator. Segera
-                  ganti password sementara Anda.
-                </span>
-                <Link
-                  to="/ganti-password"
-                  className="rounded-full bg-brand px-3.5 py-1 text-xs font-bold text-white hover:opacity-90"
-                >
-                  Ganti Password Sekarang
-                </Link>
-              </div>
-            )}
+          <div className="mx-auto max-w-6xl">
             <Outlet />
           </div>
         </main>

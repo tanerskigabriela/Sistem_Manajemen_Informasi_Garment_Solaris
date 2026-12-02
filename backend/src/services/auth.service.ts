@@ -334,10 +334,10 @@ export class AuthService extends BaseService {
       currentPassword,
       user.password_hash,
     );
-    if (!isCurrentValid) {
+        if (!isCurrentValid) {
       throw new AppError(
         400,
-        ERROR_CODE.VALIDATION_REQUIRED,
+        ERROR_CODE.AUTH_INVALID_CREDENTIALS,
         'Password lama tidak sesuai.',
         [
           {
