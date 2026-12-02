@@ -2,24 +2,26 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './contexts/AuthContext';
+import ActivityLogsPage from './pages/admin/ActivityLogsPage';
 import BerandaPage from './pages/admin/BerandaPage';
+import ChangePasswordPage from './pages/admin/ChangePasswordPage';
 import LoginPage from './pages/admin/LoginPage';
+import SessionsPage from './pages/admin/SessionsPage';
+import UsersPage from './pages/admin/UsersPage';
 import BuyerPage from './pages/order/BuyerPage';
-import PriceHistoryPage from './pages/order/PriceHistoryPage';
 import DashboardPage from './pages/order/DashboardPage';
 import DeliveryNotePage from './pages/order/DeliveryNotePage';
 import OrderDetailPage from './pages/order/OrderDetailPage';
 import OrderListPage from './pages/order/OrderListPage';
 import OrderNewPage from './pages/order/OrderNewPage';
+import PriceHistoryPage from './pages/order/PriceHistoryPage';
 import ShipmentHistoryPage from './pages/order/ShipmentHistoryPage';
 import ShipmentPage from './pages/order/ShipmentPage';
-import UsersPage from './pages/admin/UsersPage';
-import ActivityLogsPage from './pages/admin/ActivityLogsPage';
 import BahanBakuPage from './pages/produksi/BahanBakuPage';
 import ProgresPage from './pages/produksi/ProgresPage';
 import QcPage from './pages/produksi/QcPage';
-import SpkPage from './pages/produksi/SpkPage';
 import { PersetujuanPage } from './pages/produksi/SpkApprovalTab';
+import SpkPage from './pages/produksi/SpkPage';
 import SupplierPage from './pages/produksi/SupplierPage';
 
 export default function App() {
@@ -33,12 +35,14 @@ export default function App() {
           {/* Seluruh halaman terautentikasi memakai AppLayout */}
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
-              {/* Milik A — Semua role (SCR-02) */}
+              {/* Milik A — Semua role (SCR-02, SCR-20) */}
               <Route path="/beranda" element={<BerandaPage />} />
+              <Route path="/ganti-password" element={<ChangePasswordPage />} />
 
               {/* Milik A — Khusus ADMIN */}
               <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
                 <Route path="/pengguna" element={<UsersPage />} />
+                <Route path="/sesi" element={<SessionsPage />} />
                 <Route path="/log-aktivitas" element={<ActivityLogsPage />} />
               </Route>
 
@@ -78,7 +82,10 @@ export default function App() {
                 }
               >
                 <Route path="/pengiriman" element={<ShipmentPage />} />
-                <Route path="/riwayat-pengiriman" element={<ShipmentHistoryPage />} />
+                <Route
+                  path="/riwayat-pengiriman"
+                  element={<ShipmentHistoryPage />}
+                />
                 <Route
                   path="/pengiriman/:id/surat-jalan"
                   element={<DeliveryNotePage />}
@@ -91,17 +98,11 @@ export default function App() {
                   <ProtectedRoute allowedRoles={['PPIC', 'PIMPINAN']} />
                 }
               >
-                <Route
-                  path="/supplier"
-                  element={<SupplierPage />}
-                />
+                <Route path="/supplier" element={<SupplierPage />} />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={['PPIC']} />}>
-                <Route
-                  path="/bahan-baku"
-                  element={<BahanBakuPage />}
-                />
+                <Route path="/bahan-baku" element={<BahanBakuPage />} />
               </Route>
 
               <Route
@@ -111,14 +112,8 @@ export default function App() {
                   />
                 }
               >
-                <Route
-                  path="/spk"
-                  element={<SpkPage />}
-                />
-                <Route
-                  path="/progres"
-                  element={<ProgresPage />}
-                />
+                <Route path="/spk" element={<SpkPage />} />
+                <Route path="/progres" element={<ProgresPage />} />
               </Route>
 
               <Route
@@ -126,10 +121,7 @@ export default function App() {
                   <ProtectedRoute allowedRoles={['QC', 'PPIC', 'PIMPINAN']} />
                 }
               >
-                <Route
-                  path="/qc"
-                  element={<QcPage />}
-                />
+                <Route path="/qc" element={<QcPage />} />
               </Route>
             </Route>
           </Route>

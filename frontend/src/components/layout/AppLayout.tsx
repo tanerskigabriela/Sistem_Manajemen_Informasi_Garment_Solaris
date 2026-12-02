@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatRole } from '../../lib/format';
 
@@ -59,6 +65,7 @@ function SolarisSunMark() {
 export function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -73,6 +80,9 @@ export function AppLayout() {
   }
 
   const unreadCount = user?.unread_notifications ?? 0;
+  const showPasswordBanner =
+    Boolean(user?.must_change_password) &&
+    location.pathname !== '/ganti-password';
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
@@ -101,7 +111,7 @@ export function AppLayout() {
           </Link>
         </div>
 
-        <div className="flex items-center gap-3 sm:gap-4">
+        <div className="flex items-center gap-2.5 sm:gap-3.5">
           {/* Ikon lonceng notifikasi (SCR-02 ⑤) */}
           <span
             aria-label={
@@ -133,6 +143,14 @@ export function AppLayout() {
               {user.full_name} ({formatRole(user.role_code)})
             </span>
           )}
+
+          {/* Tautan Ganti Password (SCR-20) */}
+          <Link
+            to="/ganti-password"
+            className="hidden rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-pale-gold md:inline-block"
+          >
+            Ganti Password
+          </Link>
 
           {/* Tombol Keluar (SCR-02 ④) */}
           <button
@@ -197,18 +215,41 @@ export function AppLayout() {
           </nav>
 
           {user && (
-            <div className="border-t border-line px-4 py-3 text-xs text-sidebar-muted sm:hidden">
-              <p className="truncate font-semibold text-ink">
-                {user.full_name}
-              </p>
-              <p className="truncate">{formatRole(user.role_code)}</p>
+            <div className="space-y-2 border-t border-line px-4 py-3 text-xs text-sidebar-muted md:hidden">
+              <div className="sm:hidden">
+                <p className="truncate font-semibold text-ink">
+                  {user.full_name}
+                </p>
+                <p className="truncate">{formatRole(user.role_code)}</p>
+              </div>
+              <Link
+                to="/ganti-password"
+                onClick={() => setSidebarOpen(false)}
+                className="inline-block font-semibold text-ink underline decoration-brand underline-offset-2"
+              >
+                Ganti Password
+              </Link>
             </div>
           )}
         </aside>
 
         {/* Area Konten Utama */}
         <main className="min-w-0 flex-1 bg-canvas p-5 sm:p-7">
-          <div className="mx-auto max-w-6xl">
+          <div className="mx-auto max-w-6xl space-y-4">
+            {showPasswordBanner && (
+              <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning-bg px-4 py-3 text-xs font-medium text-ink">
+                <span>
+                  Password akun Anda baru direset oleh Administrator. Segera
+                  ganti password sementara Anda.
+                </span>
+                <Link
+                  to="/ganti-password"
+                  className="rounded-full bg-brand px-3.5 py-1 text-xs font-bold text-white hover:opacity-90"
+                >
+                  Ganti Password Sekarang
+                </Link>
+              </div>
+            )}
             <Outlet />
           </div>
         </main>

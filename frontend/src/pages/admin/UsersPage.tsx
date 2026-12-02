@@ -16,6 +16,8 @@ import {
   createUser,
   fetchAvailableEmployees,
   fetchUsers,
+  resetUserPassword,
+  unlockUser,
   updateUser,
   type AssignableRoleCode,
   type AvailableEmployeeRecord,
@@ -103,6 +105,20 @@ export default function UsersPage() {
   const [toggleTarget, setToggleTarget] = useState<UserRecord | null>(null);
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [submittingToggle, setSubmittingToggle] = useState(false);
+
+  // State Modal Buka Kunci Akun
+  const [unlockTarget, setUnlockTarget] = useState<UserRecord | null>(null);
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [submittingUnlock, setSubmittingUnlock] = useState(false);
+
+  // State Modal Reset Password
+  const [resetTarget, setResetTarget] = useState<UserRecord | null>(null);
+  const [resetPasswordValue, setResetPasswordValue] = useState('');
+  const [resetFieldError, setResetFieldError] = useState<string | undefined>(
+    undefined,
+  );
+  const [resetApiError, setResetApiError] = useState<string | null>(null);
+  const [submittingReset, setSubmittingReset] = useState(false);
 
   const loadUsers = useCallback(async () => {
     setLoadingList(true);
@@ -254,6 +270,70 @@ export default function UsersPage() {
     }
   }
 
+  function openUnlockModal(row: UserRecord) {
+    setUnlockTarget(row);
+    setUnlockError(null);
+  }
+
+  async function handleConfirmUnlock() {
+    if (!unlockTarget) return;
+    setUnlockError(null);
+    setSubmittingUnlock(true);
+    try {
+      const updated = await unlockUser(unlockTarget.id);
+      setUnlockTarget(null);
+      setSuccessMessage(`Kunci akun "${updated.username}" berhasil dibuka.`);
+      await loadUsers();
+    } catch (error) {
+      setUnlockError(parseApiError(error).message);
+    } finally {
+      setSubmittingUnlock(false);
+    }
+  }
+
+  function openResetModal(row: UserRecord) {
+    setResetTarget(row);
+    setResetPasswordValue('');
+    setResetFieldError(undefined);
+    setResetApiError(null);
+  }
+
+  async function handleConfirmReset() {
+    if (!resetTarget) return;
+    setResetApiError(null);
+
+    const errors = validateForm(
+      { new_password: resetPasswordValue },
+      {
+        new_password: [required(), passwordMinLength(), maxLength(72)],
+      },
+    );
+    setResetFieldError(errors.new_password);
+    if (errors.new_password) return;
+
+    setSubmittingReset(true);
+    try {
+      const updated = await resetUserPassword(resetTarget.id, {
+        new_password: resetPasswordValue,
+      });
+      setResetTarget(null);
+      setResetPasswordValue('');
+      setSuccessMessage(
+        `Password akun "${updated.username}" berhasil direset. Sesi aktifnya diakhiri dan pengguna wajib mengganti password saat login.`,
+      );
+      await loadUsers();
+    } catch (error) {
+      const parsed = parseApiError(error);
+      if (parsed.errors.length > 0) {
+        const fieldMap = toFieldErrorMap(parsed.errors);
+        setResetFieldError(fieldMap.new_password);
+      }
+      setResetApiError(parsed.message);
+    } finally {
+      setSubmittingReset(false);
+    }
+  }
+
   const isSelf = (row: UserRecord) =>
     currentUser?.id.toLowerCase() === row.id.toLowerCase();
 
@@ -299,7 +379,7 @@ export default function UsersPage() {
       key: 'last_login_at',
       header: 'Login Terakhir',
       render: (row) => (
-        <span className="text-xs text-ink-muted whitespace-nowrap">
+        <span className="whitespace-nowrap text-xs text-ink-muted">
           {formatDateTime(row.last_login_at)}
         </span>
       ),
@@ -312,6 +392,7 @@ export default function UsersPage() {
           return <span className="text-xs text-ink-muted">Terkunci sistem</span>;
         }
         const disableDeactivate = cannotDeactivate(row) && row.is_active;
+        const disableReset = isSelf(row);
         return (
           <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
             <button
@@ -321,6 +402,36 @@ export default function UsersPage() {
             >
               Ubah
             </button>
+
+            {row.is_locked && (
+              <button
+                type="button"
+                onClick={() => openUnlockModal(row)}
+                className="cursor-pointer text-success underline decoration-success underline-offset-2 hover:text-success-hover"
+              >
+                Buka Kunci
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={disableReset}
+              title={
+                disableReset
+                  ? 'Gunakan menu Ganti Password untuk akun sendiri'
+                  : undefined
+              }
+              onClick={() => openResetModal(row)}
+              className={[
+                'underline underline-offset-2',
+                disableReset
+                  ? 'cursor-not-allowed text-ink-subtle no-underline'
+                  : 'cursor-pointer text-warning decoration-warning hover:opacity-80',
+              ].join(' ')}
+            >
+              Reset Password
+            </button>
+
             <button
               type="button"
               disabled={disableDeactivate}
@@ -357,7 +468,8 @@ export default function UsersPage() {
           Manajemen Pengguna
         </h1>
         <p className="mt-1 text-[13px] font-medium text-ink-muted">
-          SCR-03 · Kelola akun pengguna internal, peran, dan status aktif
+          SCR-03 · Kelola akun pengguna internal, peran, kunci akun, reset
+          password, dan status aktif
         </p>
       </div>
 
@@ -579,7 +691,7 @@ export default function UsersPage() {
         </div>
       </Modal>
 
-      {/* Modal Konfirmasi Nonaktifkan / Aktifkan (FSD-2.2 AF-2 & AF-3) */}
+      {/* Modal Konfirmasi Nonaktifkan / Aktifkan */}
       <Modal
         open={Boolean(toggleTarget)}
         onClose={() => setToggleTarget(null)}
@@ -626,6 +738,98 @@ export default function UsersPage() {
               akan diaktifkan kembali agar dapat login ke sistem.
             </p>
           )}
+        </div>
+      </Modal>
+
+      {/* Modal Konfirmasi Buka Kunci Akun */}
+      <Modal
+        open={Boolean(unlockTarget)}
+        onClose={() => setUnlockTarget(null)}
+        title="Buka Kunci Akun?"
+        size="sm"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setUnlockTarget(null)}
+              disabled={submittingUnlock}
+            >
+              Batal
+            </Button>
+            <Button
+              variant="success"
+              loading={submittingUnlock}
+              onClick={() => void handleConfirmUnlock()}
+            >
+              Ya, Buka Kunci
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-sm text-ink">
+          {unlockError && <Alert variant="danger" message={unlockError} />}
+          <p>
+            Kunci akun{' '}
+            <span className="font-semibold">
+              {unlockTarget?.full_name} (@{unlockTarget?.username})
+            </span>{' '}
+            akan dibuka dan hitungan gagal login direset ke 0 agar pengguna
+            dapat login kembali.
+          </p>
+        </div>
+      </Modal>
+
+      {/* Modal Reset Password oleh Administrator */}
+      <Modal
+        open={Boolean(resetTarget)}
+        onClose={() => setResetTarget(null)}
+        title="Reset Password Pengguna"
+        description={
+          resetTarget
+            ? `${resetTarget.full_name} (@${resetTarget.username})`
+            : undefined
+        }
+        size="sm"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setResetTarget(null)}
+              disabled={submittingReset}
+            >
+              Batal
+            </Button>
+            <Button
+              loading={submittingReset}
+              onClick={() => void handleConfirmReset()}
+            >
+              Reset Password
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {resetApiError && <Alert variant="danger" message={resetApiError} />}
+
+          <p className="text-xs text-ink-muted">
+            Semua sesi aktif pengguna akan diakhiri, kunci akun dibuka (bila
+            terkunci), dan pengguna wajib mengganti password sementara ini saat
+            login berikutnya.
+          </p>
+
+          <Input
+            label="Password Sementara"
+            type="password"
+            required
+            maxLength={72}
+            placeholder="Minimal 8 karakter"
+            value={resetPasswordValue}
+            onChange={(e) => {
+              setResetPasswordValue(e.target.value);
+              if (resetFieldError) setResetFieldError(undefined);
+            }}
+            error={resetFieldError}
+          />
         </div>
       </Modal>
     </div>
