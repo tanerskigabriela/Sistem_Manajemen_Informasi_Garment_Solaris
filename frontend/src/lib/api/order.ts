@@ -37,6 +37,30 @@ export interface Item {
   base_price?: number | null;
 }
 
+// SCR-07 Riwayat Harga (GET /price-history)
+export interface PriceHistoryRow {
+  order_detail_id: string;
+  order_id: string;
+  order_code: string;
+  order_date: string;
+  order_status: string;
+  scheme: string;
+  currency: string;
+  buyer_id: string;
+  buyer_code: string;
+  buyer_name: string;
+  item_id: string;
+  item_buyer_id: string | null;
+  item_code: string;
+  item_name: string;
+  buyer_style_name: string | null;
+  type_code: string;
+  color: string;
+  unit_price: number;
+  discount_pct: number;
+  materials: { material_name: string; material_price: number | null; unit: string | null; source: string | null }[];
+}
+
 export interface Buyer {
   id: string;
   buyer_code: string;
@@ -288,6 +312,7 @@ export const orderApi = {
   productTypes: () => get<ProductType[]>('/product-types'),
   orderLevels: () => get<OrderLevel[]>('/order-levels'),
   items: (buyerId: string) => get<Item[]>('/items', { buyer_id: buyerId }),
+  priceHistory: (q: string) => get<PriceHistoryRow[]>('/price-history', { q }),
 
   buyers: (params: { page?: number; q?: string; per_page?: number }) => getPaged<Buyer>('/buyers', clean(params)),
   createBuyer: (body: BuyerInput) => post<Buyer>('/buyers', body),

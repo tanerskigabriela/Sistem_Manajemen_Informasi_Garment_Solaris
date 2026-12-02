@@ -5,6 +5,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import BerandaPage from './pages/admin/BerandaPage';
 import LoginPage from './pages/admin/LoginPage';
 import BuyerPage from './pages/order/BuyerPage';
+import PriceHistoryPage from './pages/order/PriceHistoryPage';
 import DashboardPage from './pages/order/DashboardPage';
 import DeliveryNotePage from './pages/order/DeliveryNotePage';
 import OrderDetailPage from './pages/order/OrderDetailPage';
@@ -48,6 +49,7 @@ export default function App() {
                 }
               >
                 <Route path="/buyer" element={<BuyerPage />} />
+                <Route path="/riwayat-harga" element={<PriceHistoryPage />} />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={['MARKETING']} />}>
