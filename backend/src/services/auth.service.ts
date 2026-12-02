@@ -85,6 +85,7 @@ function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
         { code: 'SCR-08', label: 'Persetujuan', path: '/persetujuan' },
         { code: 'SCR-06', label: 'Daftar Order', path: '/order' },
         { code: 'SCR-04', label: 'Data Buyer', path: '/buyer' },
+        { code: 'SCR-07', label: 'Riwayat Harga', path: '/riwayat-harga' },
         { code: 'SCR-09', label: 'Supplier', path: '/supplier' },
         { code: 'SCR-11', label: 'SPK', path: '/spk' },
         { code: 'SCR-12', label: 'Progres Harian', path: '/progres' },
@@ -99,6 +100,7 @@ function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
         { code: 'SCR-04', label: 'Data Buyer', path: '/buyer' },
         { code: 'SCR-05', label: 'Order Baru', path: '/order/baru' },
         { code: 'SCR-06', label: 'Daftar Order', path: '/order' },
+        { code: 'SCR-07', label: 'Riwayat Harga', path: '/riwayat-harga' },
       ];
 
     case ROLE.PPIC:

@@ -24,6 +24,7 @@ import {
   getOrder,
   listOrders,
 } from "../controllers/orders.controller";
+import { searchPriceHistory } from "../controllers/price-history.controller";
 import {
   createShipment,
   getDashboard,
@@ -54,6 +55,7 @@ import {
   createOrderSchema,
   listItemsQuery,
   listOrdersQuery,
+  priceHistoryQuery,
   reasonSchema,
 } from "../schemas/orders.schema";
 
@@ -87,6 +89,15 @@ router.get(
   authorize(MARKETING),
   validate({ query: listItemsQuery }),
   listItems,
+);
+
+// Riwayat harga (FSD 2.5, SCR-07)
+router.get(
+  "/price-history",
+  authenticate,
+  authorize(MARKETING, PIMPINAN),
+  validate({ query: priceHistoryQuery }),
+  searchPriceHistory,
 );
 
 // Buyer (FSD 2.3)

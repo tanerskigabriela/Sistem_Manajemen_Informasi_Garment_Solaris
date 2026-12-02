@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { Alert, Button, Input, Modal, Select, Textarea } from '../../components/ui';
 import { formatCurrency, formatDate, formatNumber } from '../../lib/format';
 import { parseApiError, toFieldErrorMap } from '../../lib/http';
-import { orderApi, type Item, type NewOrderStyle } from '../../lib/api/order';
+import { orderApi, type Item, type NewOrderStyle, type PriceHistoryRow } from '../../lib/api/order';
 import { MSG_REQUIRED } from '../../lib/validation';
+import PriceHistoryPanel from './PriceHistoryPanel';
 import { Card, PageHeader, useLoad } from './shared';
 
 // SCR-05 Order Baru (FSD 2.4, mockup Gambar 3.5) + SCR-05b dialog Konfirmasi Order (Gambar 3.5b).
@@ -71,6 +72,7 @@ export default function OrderNewPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [priceOpen, setPriceOpen] = useState(false);
 
   const isIntl = header.level_code === 'INTERNASIONAL';
   const currency = isIntl ? header.currency || 'USD' : 'IDR';
@@ -99,6 +101,20 @@ export default function OrderNewPage() {
     const it = items.find((x) => x.id === itemId);
     setS(index, it ? { item_id: it.id, type_code: it.type_code, item_name: it.buyer_style_name ?? it.item_name } : { item_id: '' });
   }
+  // SCR-07 AF-1: tombol Pakai memasang kode barang lama ke baris style yang masih kosong,
+  // atau menambah baris baru bila semua baris sudah terisi
+  function applyOldItem(row: PriceHistoryRow) {
+    const patch: Partial<StyleRow> = {
+      item_id: row.item_id,
+      type_code: row.type_code,
+      item_name: row.buyer_style_name ?? row.item_name,
+    };
+    const target = styles.findIndex((s) => !s.item_id && !s.item_name.trim());
+    if (target >= 0) setS(target, patch);
+    else setStyles((list) => [...list, { ...emptyStyle(), ...patch }]);
+    setPriceOpen(false);
+  }
+
   function addSize() {
     const z = newSize.trim().toUpperCase();
     if (z && !sizes.includes(z)) setSizes([...sizes, z]);
@@ -424,7 +440,7 @@ export default function OrderNewPage() {
           <Button variant="secondary" onClick={() => setStyles((list) => [...list, emptyStyle()])}>
             + Tambah Style
           </Button>
-          <Button variant="secondary" disabled title="SCR-07 Riwayat Harga belum tersedia">
+          <Button variant="secondary" onClick={() => setPriceOpen(true)}>
             Lihat Riwayat Harga
           </Button>
           <Button className="ml-auto px-6" onClick={openConfirm}>
@@ -437,6 +453,17 @@ export default function OrderNewPage() {
         </p>
         <p className="mt-1 text-xs text-ink-muted">Harga per pcs hanya terlihat oleh Marketing dan Pimpinan.</p>
       </Card>
+
+      {/* SCR-07 dibuka dari SCR-05 (FSD 2.5 AF-1). Kata kunci awal = kode buyer terpilih. */}
+      <Modal open={priceOpen} onClose={() => setPriceOpen(false)} title="Riwayat Harga" size="lg">
+        {priceOpen && (
+          <PriceHistoryPanel
+            initialQuery={buyer?.buyer_code ?? ''}
+            onUse={applyOldItem}
+            canUse={(r) => items.some((it) => it.id === r.item_id)}
+          />
+        )}
+      </Modal>
 
       {/* 15-18. SCR-05b Konfirmasi Order */}
       <Modal
