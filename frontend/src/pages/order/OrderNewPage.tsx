@@ -305,11 +305,23 @@ export default function OrderNewPage() {
         <div className="mt-6 overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead className="bg-brand-soft text-xs font-semibold text-ink">
+              {/* Baris judul "Ukuran" di atas kolom S/M/L/XL */}
               <tr>
-                <th className="px-2 py-2.5 text-left">Jenis</th>
-                <th className="px-2 py-2.5 text-left">Nama style</th>
-                <th className="px-2 py-2.5 text-left">Kode barang</th>
-                <th className="px-2 py-2.5 text-left">Warna</th>
+                <th rowSpan={2} className="px-2 py-2.5 text-left">Jenis</th>
+                <th rowSpan={2} className="px-2 py-2.5 text-left">Nama style</th>
+                <th rowSpan={2} className="px-2 py-2.5 text-left">Kode barang</th>
+                <th rowSpan={2} className="px-2 py-2.5 text-left">Warna</th>
+                {sizes.length > 0 && (
+                  <th colSpan={sizes.length} className="border-b border-line px-2 pt-2.5 pb-1 text-center">
+                    Ukuran
+                  </th>
+                )}
+                <th rowSpan={2} className="px-2 py-2.5 text-right">Jumlah</th>
+                <th rowSpan={2} className="px-2 py-2.5 text-left">Harga/pcs</th>
+                <th rowSpan={2} className="px-2 py-2.5 text-left">Diskon %</th>
+                <th rowSpan={2} className="px-2 py-2.5 text-left">Aksi</th>
+              </tr>
+              <tr>
                 {sizes.map((z) => (
                   <th key={z} className="px-2 py-2.5 text-center">
                     {z}
@@ -318,10 +330,6 @@ export default function OrderNewPage() {
                     </button>
                   </th>
                 ))}
-                <th className="px-2 py-2.5 text-right">Jumlah</th>
-                <th className="px-2 py-2.5 text-left">Harga/pcs</th>
-                <th className="px-2 py-2.5 text-left">Diskon %</th>
-                <th className="px-2 py-2.5 text-left">Aksi</th>
               </tr>
             </thead>
             <tbody>

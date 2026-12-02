@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert } from '../../components/ui';
 import { parseApiError } from '../../lib/http';
 
@@ -217,4 +218,13 @@ export function sortSizes(sizes: string[]): string[] {
     if (ib >= 0) return 1;
     return a.localeCompare(b, 'id', { numeric: true });
   });
+}
+
+// Tautan "← Kembali" di atas halaman kedua (detail/form)
+export function BackLink({ to, label }: { to: string; label: string }) {
+  return (
+    <Link to={to} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-ink-muted hover:text-brand">
+      ← {label}
+    </Link>
+  );
 }

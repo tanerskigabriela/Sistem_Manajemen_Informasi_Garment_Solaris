@@ -9,6 +9,9 @@ export const MSG_PASSWORD_MIN = 'Password minimal 8 karakter.';
 export const MSG_PASSWORD_MISMATCH = 'Kedua password tidak sama.';
 export const MSG_MUST_CHECK = 'Centang pernyataan terlebih dahulu.';
 export const MSG_REJECT_LIMIT = 'Batas reject harus antara 0 dan 100%.';
+export const MSG_PHONE =
+  'Nomor telepon hanya boleh berisi angka, spasi, tanda - dan tanda + di depan (8–20 karakter).';
+export const MSG_EMAIL = 'Format email tidak valid.';
 
 export function required(message = MSG_REQUIRED): FieldValidator {
   return (value) => {
@@ -86,6 +89,33 @@ export function buyerCodeFormat(): FieldValidator {
     if (!/^[A-Z]{3}$/.test(text)) {
       return 'Kode buyer harus 3 huruf kapital (contoh: BRT).';
     }
+    return null;
+  };
+}
+
+// Angka, spasi, dan tanda "-"; tanda "+" hanya di depan (nomor internasional).
+// Sama dengan aturan backend (buyers.schema.ts).
+export function phoneFormat(): FieldValidator {
+  return (value) => {
+    const text = String(value ?? '').trim();
+    if (!text) return null;
+    if (
+      text.length < 8 ||
+      text.length > 20 ||
+      !/^\+?[0-9](?:[0-9 -]*[0-9])?$/.test(text)
+    ) {
+      return MSG_PHONE;
+    }
+    return null;
+  };
+}
+
+export function emailFormat(max = 100): FieldValidator {
+  return (value) => {
+    const text = String(value ?? '').trim();
+    if (!text) return null;
+    if (text.length > max) return `Maksimal ${max} karakter.`;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return MSG_EMAIL;
     return null;
   };
 }

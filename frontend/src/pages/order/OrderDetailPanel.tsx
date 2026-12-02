@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Alert, Badge, Button, Modal, Select, Textarea } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatCurrency, formatDate, formatDateTime, formatNumber, formatPercent, formatStatus } from '../../lib/format';
@@ -15,6 +16,7 @@ type Detail = NonNullable<Awaited<ReturnType<typeof orderApi.order>>>['details']
 export default function OrderDetailPanel({ id, onChanged }: { id: string; onChanged: () => void }) {
   const { user } = useAuth();
   const role = user?.role_code;
+  const navigate = useNavigate();
   const order = useLoad(() => orderApi.order(id), [id]);
 
   const [reason, setReason] = useState('');
@@ -161,6 +163,15 @@ export default function OrderDetailPanel({ id, onChanged }: { id: string; onChan
 
       {(o.status === 'DITOLAK' || o.status === 'DITARIK') && (
         <Alert variant="warning" message="Order ini bersifat final dan hanya dapat dilihat." />
+      )}
+
+      {/* Pimpinan: order yang menunggu persetujuan diputuskan di SCR-08 */}
+      {role === 'PIMPINAN' && o.status === 'MENUNGGU_PERSETUJUAN' && (
+        <div className="flex justify-end border-t border-line pt-4">
+          <Button className="px-6" onClick={() => navigate(`/persetujuan/order/${id}`)}>
+            Beri Keputusan
+          </Button>
+        </div>
       )}
 
       {/* 6. Batalkan Order (Pimpinan) */}

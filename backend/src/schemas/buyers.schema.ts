@@ -22,6 +22,9 @@ export const pageQuery = {
   q: z.string().trim().max(100).optional(),
 };
 
+const PHONE_MSG =
+  "Nomor telepon hanya boleh berisi angka, spasi, tanda - dan tanda + di depan (8–20 karakter).";
+
 export const idParams = z.object({ id: z.string().uuid(MSG.NOT_FOUND) });
 
 const buyerFields = {
@@ -33,12 +36,15 @@ const buyerFields = {
     .toUpperCase()
     .length(2, MSG.REQUIRED),
   contact_name: text(100),
-  phone: text(20),
+  // Angka, spasi, dan tanda "-"; tanda "+" hanya di depan (nomor internasional buyer ASING)
+  phone: text(20)
+    .min(8, PHONE_MSG)
+    .regex(/^\+?[0-9](?:[0-9 -]*[0-9])?$/, PHONE_MSG),
   email: z
     .string()
     .trim()
     .email("Format email tidak valid.")
-    .max(100)
+    .max(100, "Maksimal 100 karakter.")
     .nullish()
     .or(z.literal(""))
     .transform((v) => (v ? v : null)),
