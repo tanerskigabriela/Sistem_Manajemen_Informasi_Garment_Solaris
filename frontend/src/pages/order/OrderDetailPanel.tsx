@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Alert, Badge, Button, Modal, Select, Textarea } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatCurrency, formatDate, formatDateTime, formatNumber, formatPercent, formatStatus } from '../../lib/format';
@@ -16,6 +16,7 @@ type Detail = NonNullable<Awaited<ReturnType<typeof orderApi.order>>>['details']
 export default function OrderDetailPanel({ id, onChanged }: { id: string; onChanged: () => void }) {
   const { user } = useAuth();
   const role = user?.role_code;
+  const navigate = useNavigate();
   const order = useLoad(() => orderApi.order(id), [id]);
 
   const [reason, setReason] = useState('');
@@ -167,9 +168,9 @@ export default function OrderDetailPanel({ id, onChanged }: { id: string; onChan
       {/* Pimpinan: order yang menunggu persetujuan diputuskan di SCR-08 */}
       {role === 'PIMPINAN' && o.status === 'MENUNGGU_PERSETUJUAN' && (
         <div className="flex justify-end border-t border-line pt-4">
-          <Link to={`/persetujuan/order/${id}`} className="rounded-lg border border-transparent bg-brand px-6 py-2 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover">
+          <Button className="px-6" onClick={() => navigate(`/persetujuan/order/${id}`)}>
             Beri Keputusan
-          </Link>
+          </Button>
         </div>
       )}
 

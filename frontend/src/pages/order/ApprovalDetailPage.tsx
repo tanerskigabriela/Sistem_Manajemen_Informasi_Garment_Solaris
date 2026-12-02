@@ -4,6 +4,7 @@ import { Alert, Button, Textarea } from '../../components/ui';
 import { formatCurrency, formatDate, formatNumber, formatPercent } from '../../lib/format';
 import { parseApiError } from '../../lib/http';
 import { orderApi } from '../../lib/api/order';
+import { reasonRequired } from '../../lib/validation';
 import { BackLink, Card, DataTable, PageHeader, SuccessButton, useLoad } from './shared';
 
 // SCR-08 Persetujuan, tab Order, halaman 2 (/persetujuan/order/{id}). Hanya Pimpinan.
@@ -36,8 +37,9 @@ export default function ApprovalDetailPage() {
 
   async function reject() {
     if (!o) return;
-    if (!reason.trim()) {
-      setError('Alasan wajib diisi.');
+    const reasonError = reasonRequired()(reason);
+    if (reasonError) {
+      setError(reasonError);
       return;
     }
     setBusy('reject');

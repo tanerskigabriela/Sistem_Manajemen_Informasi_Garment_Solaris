@@ -220,26 +220,6 @@ export function sortSizes(sizes: string[]): string[] {
   });
 }
 
-// Validasi kontak buyer (sama dengan backend buyers.schema.ts)
-export const MSG_PHONE = 'Nomor telepon hanya boleh berisi angka, spasi, tanda - dan tanda + di depan (8–20 karakter).';
-export function phoneFormat() {
-  return (value: unknown): string | null => {
-    const text = String(value ?? '').trim();
-    if (!text) return null;
-    if (text.length < 8 || text.length > 20 || !/^\+?[0-9](?:[0-9 -]*[0-9])?$/.test(text)) return MSG_PHONE;
-    return null;
-  };
-}
-export function emailFormat() {
-  return (value: unknown): string | null => {
-    const text = String(value ?? '').trim();
-    if (!text) return null;
-    if (text.length > 100) return 'Maksimal 100 karakter.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return 'Format email tidak valid.';
-    return null;
-  };
-}
-
 // Tautan "← Kembali" di atas halaman kedua (detail/form)
 export function BackLink({ to, label }: { to: string; label: string }) {
   return (

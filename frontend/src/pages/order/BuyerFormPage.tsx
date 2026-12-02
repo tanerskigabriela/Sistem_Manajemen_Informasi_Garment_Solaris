@@ -3,8 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Input, Select } from '../../components/ui';
 import { parseApiError, toFieldErrorMap } from '../../lib/http';
 import { orderApi, type Buyer, type BuyerInput } from '../../lib/api/order';
-import { buyerCodeFormat, maxLength, required, validateForm } from '../../lib/validation';
-import { BackLink, Card, PageHeader, emailFormat, phoneFormat, useLoad } from './shared';
+import { buyerCodeFormat, emailFormat, maxLength, phoneFormat, required, validateForm } from '../../lib/validation';
+import { BackLink, Card, PageHeader, useLoad } from './shared';
 
 // SCR-04 Data Buyer (FSD 2.3), halaman 2: form Tambah Buyer (/buyer/baru) atau Ubah Buyer (/buyer/{id}/ubah).
 // Hanya MARKETING. Setelah tersimpan kembali ke daftar buyer dengan pesan berhasil.
@@ -38,7 +38,13 @@ export default function BuyerFormPage() {
 
   // Mode ubah: isi form dengan data buyer yang dipilih
   useEffect(() => {
-    if (editing) setForm({ ...editing, email: editing.email ?? '', tax_id_no: editing.tax_id_no ?? '' });
+    if (!editing) return;
+    // Hanya kolom form yang disalin (tanpa id, code_locked, created_at, updated_at)
+    const next = { ...emptyForm };
+    (Object.keys(emptyForm) as (keyof BuyerInput)[]).forEach((k) => {
+      (next as Record<string, unknown>)[k] = editing[k as keyof Buyer] ?? emptyForm[k];
+    });
+    setForm(next);
   }, [editing]);
 
   function set<K extends keyof BuyerInput>(key: K, value: BuyerInput[K]) {
@@ -99,6 +105,9 @@ export default function BuyerFormPage() {
       ) : (
         <Card className="max-w-3xl">
           {formError && <Alert className="mb-4" variant="danger" message={formError} />}
+          {countries.error && (
+            <Alert className="mb-4" variant="danger" title="Daftar negara gagal dimuat" message={countries.error} onRetry={countries.reload} />
+          )}
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
               <Input label="Nama buyer" required value={form.buyer_name} onChange={(e) => set('buyer_name', e.target.value)} error={errors.buyer_name} />

@@ -1,6 +1,6 @@
 import { useLocation, useParams } from 'react-router-dom';
 import { Alert, Badge } from '../../components/ui';
-import { formatDate, formatNumber, formatPercent } from '../../lib/format';
+import { formatDate, formatNumber, formatPercent, formatStatus } from '../../lib/format';
 import { orderApi, type DashboardStyle } from '../../lib/api/order';
 import { Flags } from './DashboardPage';
 import { BackLink, Card, DataTable, PageHeader, useLoad } from './shared';
@@ -9,14 +9,7 @@ import { BackLink, Card, DataTable, PageHeader, useLoad } from './shared';
 // FSD 2.14 langkah 3-4: per style, persentase selesai tiap tahap (kumulatif / jumlah SPK disetujui),
 // % selesai dan % waktu, ditandai Berisiko bila % selesai < % waktu.
 
-const STAGE_COLUMNS = [
-  ['CUTTING', 'Cutting'],
-  ['SEWING', 'Sewing'],
-  ['TRIMMING', 'Trimming'],
-  ['FINISHING', 'Finishing'],
-  ['IRONING', 'Ironing'],
-  ['PACKING', 'Packing'],
-] as const;
+const STAGE_CODES = ['CUTTING', 'SEWING', 'TRIMMING', 'FINISHING', 'IRONING', 'PACKING'] as const;
 
 export default function DashboardOrderPage() {
   const { id = '' } = useParams();
@@ -75,9 +68,9 @@ export default function DashboardOrderPage() {
         <DataTable
           columns={[
             { key: 'style', header: 'Style', render: (d: DashboardStyle) => <span title={`${d.buyer_style_name ?? d.item_name} (${d.color})`}>{d.item_code}</span> },
-            ...STAGE_COLUMNS.map(([code, label]) => ({
+            ...STAGE_CODES.map((code) => ({
               key: code,
-              header: label,
+              header: formatStatus(code),
               align: 'right' as const,
               render: (d: DashboardStyle) => stageCell(d, code),
             })),

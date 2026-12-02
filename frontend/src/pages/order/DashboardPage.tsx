@@ -160,8 +160,8 @@ export default function DashboardPage() {
 
 // Grafik batang berkelompok (SVG, tanpa library): per order dua batang, % selesai dan % waktu berjalan.
 // Order yang % selesai-nya di bawah % waktu ditandai "Berisiko" (sama dengan kolom Tanda di tabel).
-const C_DONE = '#1f5fa8'; // info
-const C_TIME = '#e59a18'; // solar amber
+const C_DONE = 'var(--color-info)';
+const C_TIME = 'var(--color-solar-amber)';
 function useWidth() {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [w, setW] = useState(0);
@@ -231,8 +231,8 @@ function ProgressChart({ rows, onOpen, highlight }: { rows: DashRow[]; onOpen: (
               <g key={r.order_id} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => onOpen(r)} className="cursor-pointer">
                 {/* Area sentuh selebar kelompok */}
                 <rect x={cx - step / 2} y={m.top} width={step} height={plotH} fill={hover === i || (hover == null && highlight === r.order_id) ? 'var(--color-surface-muted)' : 'transparent'} />
-                <path d={bar(cx - bw - 1, y(r.completion_pct), bw, y(0) - y(r.completion_pct))} fill={C_DONE} />
-                <path d={bar(cx + 1, y(r.time_pct), bw, y(0) - y(r.time_pct))} fill={C_TIME} />
+                <path d={bar(cx - bw - 1, y(r.completion_pct), bw, y(0) - y(r.completion_pct))} style={{ fill: C_DONE }} />
+                <path d={bar(cx + 1, y(r.time_pct), bw, y(0) - y(r.time_pct))} style={{ fill: C_TIME }} />
                 <text x={cx} y={H - m.bottom + 16} textAnchor="middle" fontSize={11} fontWeight={600} fill="var(--color-ink)">
                   {r.order_code.replace(/^ORD-/, '')}
                 </text>
