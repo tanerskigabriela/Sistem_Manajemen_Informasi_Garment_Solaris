@@ -98,6 +98,8 @@ function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
           label: 'Riwayat Pengiriman',
           path: '/riwayat-pengiriman',
         },
+        { code: 'SCR-18', label: 'Riwayat Pengiriman', path: '/riwayat-pengiriman' },
+        { code: 'SCR-15', label: 'Rekap Produksi', path: '/rekap' },
       ];
 
     case ROLE.MARKETING:
@@ -124,6 +126,8 @@ function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
           label: 'Riwayat Pengiriman',
           path: '/riwayat-pengiriman',
         },
+        { code: 'SCR-18', label: 'Riwayat Pengiriman', path: '/riwayat-pengiriman' },
+        { code: 'SCR-15', label: 'Rekap Produksi', path: '/rekap' },
       ];
 
     case ROLE.SPV:

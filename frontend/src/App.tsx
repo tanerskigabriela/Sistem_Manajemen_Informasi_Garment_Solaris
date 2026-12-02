@@ -15,6 +15,7 @@ import OrderDetailPage from './pages/order/OrderDetailPage';
 import OrderListPage from './pages/order/OrderListPage';
 import OrderNewPage from './pages/order/OrderNewPage';
 import PriceHistoryPage from './pages/order/PriceHistoryPage';
+import ProductionReportPage from './pages/order/ProductionReportPage';
 import ShipmentHistoryPage from './pages/order/ShipmentHistoryPage';
 import ShipmentPage from './pages/order/ShipmentPage';
 import BahanBakuPage from './pages/produksi/BahanBakuPage';
@@ -86,6 +87,8 @@ export default function App() {
                   path="/riwayat-pengiriman"
                   element={<ShipmentHistoryPage />}
                 />
+                <Route path="/riwayat-pengiriman" element={<ShipmentHistoryPage />} />
+                <Route path="/rekap" element={<ProductionReportPage />} />
                 <Route
                   path="/pengiriman/:id/surat-jalan"
                   element={<DeliveryNotePage />}

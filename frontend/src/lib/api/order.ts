@@ -282,6 +282,54 @@ export interface DashboardData {
   }[];
 }
 
+// SCR-14 bagian "Style (kode order)": GET /dashboard/orders/{id}/styles
+export interface DashboardStyle {
+  order_detail_id: string;
+  item_code: string;
+  item_name: string;
+  buyer_style_name: string | null;
+  color: string;
+  is_at_risk: boolean;
+  is_over_reject: boolean;
+  completion_pct: number;
+  reject_pct: number;
+  time_pct: number | null;
+  has_spk: boolean;
+  stages: {
+    stage_code: string;
+    stage_name: string;
+    sequence: number;
+    spk_qty: number;
+    done: number;
+    passed: number | null;
+    failed: number | null;
+    remaining: number;
+    done_pct: number;
+  }[];
+}
+
+// SCR-15 Rekap Produksi: GET /reports/production
+export type ReportPeriod = 'HARIAN' | 'MINGGUAN' | 'BULANAN';
+export interface ProductionReport {
+  period: ReportPeriod;
+  start: string;
+  end: string;
+  rows: {
+    order_id: string;
+    order_code: string;
+    order_detail_id: string;
+    item_code: string;
+    color: string;
+    stage_code: string;
+    stage_name: string;
+    sequence: number;
+    qty_period: number;
+    passed_period: number | null;
+    cumulative_done: number;
+    remaining: number;
+  }[];
+}
+
 export interface Paged<T> {
   rows: T[];
   meta?: PaginationMeta;
@@ -341,4 +389,7 @@ export const orderApi = {
   deliveryNote: (id: string) => get<DeliveryNote>(`/shipments/${id}/delivery-note`),
 
   dashboard: () => get<DashboardData>('/dashboard'),
+  dashboardStyles: (orderId: string) => get<DashboardStyle[]>(`/dashboard/orders/${orderId}/styles`),
+  productionReport: (period: ReportPeriod, date: string) =>
+    get<ProductionReport>('/reports/production', { period, date }),
 };

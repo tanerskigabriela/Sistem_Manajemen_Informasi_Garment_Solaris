@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Badge, Select } from '../../components/ui';
 import { formatDate, formatNumber, formatPercent, formatStatus } from '../../lib/format';
-import { orderApi, type DashboardData } from '../../lib/api/order';
+import { orderApi, type DashboardData, type DashboardStyle } from '../../lib/api/order';
 import { validateDateRange } from '../../lib/validation';
 import { DataTable, PageHeader, useLoad, type Col } from './shared';
 
@@ -141,33 +141,68 @@ export default function DashboardPage() {
   );
 }
 
+// FSD 2.14 langkah 3-4: per style, persentase selesai tiap tahap (kumulatif / jumlah SPK disetujui),
+// % selesai dan % waktu, ditandai Berisiko bila % selesai < % waktu.
+const STAGE_COLUMNS = [
+  ['CUTTING', 'Cutting'],
+  ['SEWING', 'Sewing'],
+  ['TRIMMING', 'Trimming'],
+  ['FINISHING', 'Finishing'],
+  ['IRONING', 'Ironing'],
+  ['PACKING', 'Packing'],
+] as const;
+
 function StyleSection({ row }: { row: Row }) {
-  const order = useLoad(() => orderApi.order(row.order_id), [row.order_id]);
-  type D = NonNullable<typeof order.data>['details'][number];
+  const styles = useLoad(() => orderApi.dashboardStyles(row.order_id), [row.order_id]);
+
+  const stageCell = (d: DashboardStyle, code: string) => {
+    const st = d.stages.find((x) => x.stage_code === code);
+    if (!st) return <span className="text-ink-subtle">—</span>;
+    return (
+      <span title={`Selesai ${formatNumber(st.done)} dari ${formatNumber(st.spk_qty)} · sisa ${formatNumber(st.remaining)}${st.passed != null ? ` · lolos QC ${formatNumber(st.passed)}` : ''}`}>
+        {formatPercent(st.done_pct)}
+      </span>
+    );
+  };
 
   return (
     <div className="mt-6">
       <h2 className="mb-3 text-xl font-semibold text-ink">Style ({row.order_code})</h2>
       <DataTable
         columns={[
-          { key: 'style', header: 'Style', render: (d: D) => d.item_code },
-          { key: 'nama', header: 'Nama', render: (d: D) => `${d.buyer_style_name ?? d.item_name} (${d.color})` },
-          { key: 'selesai', header: '% selesai', align: 'right', render: (d: D) => formatPercent(d.completion_pct) },
-          { key: 'waktu', header: '% waktu', align: 'right', render: () => formatPercent(row.time_pct) },
+          { key: 'style', header: 'Style', render: (d: DashboardStyle) => <span title={`${d.buyer_style_name ?? d.item_name} (${d.color})`}>{d.item_code}</span> },
+          ...STAGE_COLUMNS.map(([code, label]) => ({
+            key: code,
+            header: label,
+            align: 'right' as const,
+            render: (d: DashboardStyle) => stageCell(d, code),
+          })),
+          { key: 'selesai', header: '% selesai', align: 'right', render: (d: DashboardStyle) => formatPercent(d.completion_pct) },
+          {
+            key: 'waktu',
+            header: '% waktu',
+            align: 'right',
+            render: (d: DashboardStyle) => (d.time_pct == null ? <span className="text-ink-subtle" title="SPK belum disetujui">—</span> : formatPercent(d.time_pct)),
+          },
+          { key: 'reject', header: '% tidak lolos', align: 'right', render: (d: DashboardStyle) => formatPercent(d.reject_pct) },
           {
             key: 'tanda',
             header: 'Tanda',
-            // Style tertinggal bila progresnya lebih kecil dari waktu yang sudah terpakai
-            render: (d: D) => (d.completion_pct < row.time_pct && row.status === 'DALAM_PRODUKSI' ? <Badge tone="danger">Berisiko</Badge> : <span className="text-ink-subtle">—</span>),
+            render: (d: DashboardStyle) => (
+              <Flags r={{ is_at_risk: d.is_at_risk || (d.time_pct != null && d.completion_pct < d.time_pct), is_over_reject: d.is_over_reject }} />
+            ),
           },
         ]}
-        rows={order.data?.details ?? []}
-        rowKey={(d) => d.id}
-        loading={order.loading}
-        error={order.error}
-        onRetry={order.reload}
+        rows={styles.data ?? []}
+        rowKey={(d) => d.order_detail_id}
+        loading={styles.loading}
+        error={styles.error}
+        onRetry={styles.reload}
         emptyMessage="Order ini belum memiliki style."
       />
+      <p className="mt-2 text-xs text-ink-muted">
+        Persentase tahap = jumlah selesai ÷ jumlah SPK yang disetujui. Arahkan kursor ke angka untuk melihat jumlah, sisa, dan lolos QC.
+      </p>
     </div>
   );
 }
