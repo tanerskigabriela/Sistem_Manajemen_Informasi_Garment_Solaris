@@ -10,6 +10,7 @@ import DeliveryNotePage from './pages/order/DeliveryNotePage';
 import OrderDetailPage from './pages/order/OrderDetailPage';
 import OrderListPage from './pages/order/OrderListPage';
 import OrderNewPage from './pages/order/OrderNewPage';
+import ShipmentHistoryPage from './pages/order/ShipmentHistoryPage';
 import ShipmentPage from './pages/order/ShipmentPage';
 import UsersPage from './pages/admin/UsersPage';
 import ActivityLogsPage from './pages/admin/ActivityLogsPage';
@@ -75,6 +76,7 @@ export default function App() {
                 }
               >
                 <Route path="/pengiriman" element={<ShipmentPage />} />
+                <Route path="/riwayat-pengiriman" element={<ShipmentHistoryPage />} />
                 <Route
                   path="/pengiriman/:id/surat-jalan"
                   element={<DeliveryNotePage />}

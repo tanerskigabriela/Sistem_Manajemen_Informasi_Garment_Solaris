@@ -56,6 +56,18 @@ export const listShipmentsQuery = z
     message: MSG.DATE_RANGE,
   });
 
+// FSD 2.16 Riwayat Pengiriman (SCR-18): per order atau per buyer, kata kunci wajib (ERR-VAL-01)
+export const shipmentHistoryQuery = z
+  .object({
+    view: z.enum(['ORDER', 'BUYER'], { errorMap: () => ({ message: 'Pilih Per Order atau Per Buyer.' }) }),
+    order_id: z.string().uuid('Format ID tidak valid.').optional(),
+    buyer_id: z.string().uuid('Format ID tidak valid.').optional(),
+  })
+  .superRefine((q, ctx) => {
+    if (q.view === 'ORDER' && !q.order_id) ctx.addIssue({ code: 'custom', path: ['order_id'], message: MSG.REQUIRED });
+    if (q.view === 'BUYER' && !q.buyer_id) ctx.addIssue({ code: 'custom', path: ['buyer_id'], message: MSG.REQUIRED });
+  });
+
 export const listExpeditionsQuery = z.object({
   level_code: z.nativeEnum(ORDER_LEVEL).optional(),
 });
@@ -66,5 +78,6 @@ export const dashboardQuery = z.object({
 
 export type CreateShipmentInput = z.infer<typeof createShipmentSchema>;
 export type ListShipmentsQuery = z.infer<typeof listShipmentsQuery>;
+export type ShipmentHistoryQuery = z.infer<typeof shipmentHistoryQuery>;
 export type ListExpeditionsQuery = z.infer<typeof listExpeditionsQuery>;
 export type DashboardQuery = z.infer<typeof dashboardQuery>;

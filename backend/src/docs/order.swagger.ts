@@ -80,7 +80,11 @@ export const orderSwaggerTags = [
   {
     name: "Order",
     description: "FSD 2.4 Input Order, 2.5 Daftar dan Detail Order",
-  },  { name: "Pengiriman", description: "FSD 2.15 Catat Pengiriman dan Surat Jalan" },
+  },
+  {
+    name: "Shipment",
+    description: "FSD 2.15 Catat Pengiriman dan Surat Jalan",
+  },
   { name: "Dashboard", description: "FSD 2.14 Dashboard Pimpinan" },
 ];
 
@@ -294,14 +298,15 @@ export const orderSwaggerPaths = {
   },
   "/expeditions": {
     get: {
-      tags: ["Pengiriman"],
+      tags: ["Shipment"],
       summary: "Daftar ekspedisi aktif (PPIC)",
       parameters: [
         {
           name: "level_code",
           in: "query",
           schema: { type: "string", enum: ["DOMESTIK", "INTERNASIONAL"] },
-          description: "Isi dengan level order supaya hanya ekspedisi yang cakupannya sesuai",
+          description:
+            "Isi dengan level order supaya hanya ekspedisi yang cakupannya sesuai",
         },
       ],
       responses: ok,
@@ -309,7 +314,7 @@ export const orderSwaggerPaths = {
   },
   "/orders/{id}/ready-to-ship": {
     get: {
-      tags: ["Pengiriman"],
+      tags: ["Shipment"],
       summary: "Sisa barang siap kirim per style per ukuran (PPIC)",
       parameters: idParam,
       responses: ok,
@@ -317,18 +322,30 @@ export const orderSwaggerPaths = {
   },
   "/shipments": {
     get: {
-      tags: ["Pengiriman"],
+      tags: ["Shipment"],
       summary: "Daftar pengiriman (PPIC, PIMPINAN)",
       parameters: [
         ...pageParams,
-        { name: "order_id", in: "query", schema: { type: "string", format: "uuid" } },
-        { name: "date_from", in: "query", schema: { type: "string", format: "date" } },
-        { name: "date_to", in: "query", schema: { type: "string", format: "date" } },
+        {
+          name: "order_id",
+          in: "query",
+          schema: { type: "string", format: "uuid" },
+        },
+        {
+          name: "date_from",
+          in: "query",
+          schema: { type: "string", format: "date" },
+        },
+        {
+          name: "date_to",
+          in: "query",
+          schema: { type: "string", format: "date" },
+        },
       ],
       responses: ok,
     },
     post: {
-      tags: ["Pengiriman"],
+      tags: ["Shipment"],
       summary: "Catat pengiriman dan buat nomor surat jalan (PPIC)",
       requestBody: body({
         order_id: "ISI id order DALAM_PRODUKSI",
@@ -345,16 +362,53 @@ export const orderSwaggerPaths = {
         ],
       }),
       responses: {
-        "201": { description: "Pengiriman tercatat, berisi delivery_note_no SJ-TTBB-NNN" },
+        "201": {
+          description:
+            "Pengiriman tercatat, berisi delivery_note_no SJ-TTBB-NNN",
+        },
         "409": { description: "ERR-KRM-01 / ERR-KRM-08" },
-        "422": { description: "ERR-KRM-02 / ERR-KRM-03 / ERR-KRM-04 / ERR-KRM-07 / ERR-VAL-01" },
+        "422": {
+          description:
+            "ERR-KRM-02 / ERR-KRM-03 / ERR-KRM-04 / ERR-KRM-07 / ERR-VAL-01",
+        },
+      },
+    },
+  },
+  "/shipments/history": {
+    get: {
+      tags: ["Shipment"],
+      summary:
+        "Riwayat pengiriman per order atau per buyer + sisa kiriman (PPIC, PIMPINAN)",
+      parameters: [
+        {
+          name: "view",
+          in: "query",
+          required: true,
+          schema: { type: "string", enum: ["ORDER", "BUYER"] },
+        },
+        {
+          name: "order_id",
+          in: "query",
+          schema: { type: "string", format: "uuid" },
+          description: "Wajib bila view=ORDER",
+        },
+        {
+          name: "buyer_id",
+          in: "query",
+          schema: { type: "string", format: "uuid" },
+          description: "Wajib bila view=BUYER",
+        },
+      ],
+      responses: {
+        "200": { description: "shipments[] dan remaining[]" },
+        "422": { description: "ERR-VAL-01" },
       },
     },
   },
   "/shipments/{id}/delivery-note": {
     get: {
-      tags: ["Pengiriman"],
-      summary: "Data surat jalan siap cetak, tanpa harga (PPIC)",
+      tags: ["Shipment"],
+      summary: "Data surat jalan siap cetak, tanpa harga (PPIC, PIMPINAN)",
       parameters: idParam,
       responses: ok,
     },
@@ -369,7 +423,13 @@ export const orderSwaggerPaths = {
           in: "query",
           schema: {
             type: "string",
-            enum: ["MENUNGGU_PERSETUJUAN", "DISETUJUI", "DALAM_PRODUKSI", "SELESAI", "DIBATALKAN"],
+            enum: [
+              "MENUNGGU_PERSETUJUAN",
+              "DISETUJUI",
+              "DALAM_PRODUKSI",
+              "SELESAI",
+              "DIBATALKAN",
+            ],
           },
         },
       ],
