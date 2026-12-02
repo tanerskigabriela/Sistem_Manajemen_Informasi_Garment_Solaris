@@ -29,6 +29,7 @@ import {
   getDashboard,
   getDeliveryNote,
   getReadyToShip,
+  getShipmentHistory,
   listExpeditions,
   listShipments,
 } from "../controllers/shipments.controller";
@@ -37,6 +38,7 @@ import {
   dashboardQuery,
   listExpeditionsQuery,
   listShipmentsQuery,
+  shipmentHistoryQuery,
 } from "../schemas/shipments.schema";
 import { authenticate } from "../middlewares/authenticate";
 import { authorize } from "../middlewares/authorize";
@@ -206,10 +208,18 @@ router.get(
   validate({ query: listShipmentsQuery }),
   listShipments,
 );
+// Riwayat pengiriman per order / per buyer (FSD 2.16, SCR-18)
+router.get(
+  "/shipments/history",
+  authenticate,
+  authorize(PPIC, PIMPINAN),
+  validate({ query: shipmentHistoryQuery }),
+  getShipmentHistory,
+);
 router.get(
   "/shipments/:id/delivery-note",
   authenticate,
-  authorize(PPIC),
+  authorize(PPIC, PIMPINAN), // PIMPINAN: cetak ulang dari SCR-18 (FSD 2.16 AF-2)
   validate({ params: idParams }),
   getDeliveryNote,
 );

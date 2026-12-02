@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { DashboardQuery, ListExpeditionsQuery, ListShipmentsQuery } from '../schemas/shipments.schema';
+import type { DashboardQuery, ListExpeditionsQuery, ListShipmentsQuery, ShipmentHistoryQuery } from '../schemas/shipments.schema';
 import { DashboardService } from '../services/dashboard.service';
 import { ShipmentService } from '../services/shipments.service';
 import { getActor, getRequestMeta } from '../utils/order-actor';
@@ -37,6 +37,14 @@ export async function listShipments(req: Request, res: Response, next: NextFunct
   try {
     const { rows, meta } = await shipments.list(req.query as unknown as ListShipmentsQuery);
     sendSuccess(res, rows, undefined, meta);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getShipmentHistory(req: Request, res: Response, next: NextFunction) {
+  try {
+    sendSuccess(res, await shipments.history(req.query as unknown as ShipmentHistoryQuery));
   } catch (error) {
     next(error);
   }

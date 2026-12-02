@@ -1,5 +1,5 @@
-import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import {
   ACTION_TYPE,
   ERROR_CODE,
@@ -7,15 +7,15 @@ import {
   ROLE,
   SESSION_END_REASON,
   type RoleCode,
-} from '../constants';
+} from "../constants";
 import {
   authRepository,
   type AuthRepository,
-} from '../repositories/auth.repository';
-import type { AuthUser } from '../types/express';
-import { AppError } from '../utils/errors';
-import type { RequestMeta } from '../utils/request-meta';
-import { BaseService } from './base.service';
+} from "../repositories/auth.repository";
+import type { AuthUser } from "../types/express";
+import { AppError } from "../utils/errors";
+import type { RequestMeta } from "../utils/request-meta";
+import { BaseService } from "./base.service";
 
 export interface MenuItem {
   code: string;
@@ -65,87 +65,92 @@ function getJwtConfig(): { secret: string; ttlSeconds: number } {
  */
 function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
   const beranda: MenuItem = {
-    code: 'SCR-02',
-    label: 'Beranda',
-    path: '/beranda',
+    code: "SCR-02",
+    label: "Beranda",
+    path: "/beranda",
   };
 
   switch (roleCode) {
     case ROLE.ADMIN:
       return [
         beranda,
-        { code: 'SCR-03', label: 'Manajemen Pengguna', path: '/pengguna' },
-        { code: 'SCR-23', label: 'Log Aktivitas', path: '/log-aktivitas' },
+        { code: "SCR-03", label: "Manajemen Pengguna", path: "/pengguna" },
+        { code: "SCR-23", label: "Log Aktivitas", path: "/log-aktivitas" },
       ];
 
     case ROLE.PIMPINAN:
       return [
         beranda,
-        { code: 'SCR-14', label: 'Dashboard', path: '/dashboard' },
-        { code: 'SCR-08', label: 'Persetujuan', path: '/persetujuan' },
-        { code: 'SCR-06', label: 'Daftar Order', path: '/order' },
-        { code: 'SCR-04', label: 'Data Buyer', path: '/buyer' },
-        { code: 'SCR-09', label: 'Supplier', path: '/supplier' },
-        { code: 'SCR-11', label: 'SPK', path: '/spk' },
-        { code: 'SCR-12', label: 'Progres Harian', path: '/progres' },
-        { code: 'SCR-13', label: 'Hasil QC', path: '/qc' },
-        { code: 'SCR-16', label: 'Pengiriman', path: '/pengiriman' },
+        { code: "SCR-14", label: "Dashboard", path: "/dashboard" },
+        { code: "SCR-08", label: "Persetujuan", path: "/persetujuan" },
+        { code: "SCR-06", label: "Daftar Order", path: "/order" },
+        { code: "SCR-04", label: "Data Buyer", path: "/buyer" },
+        { code: "SCR-09", label: "Supplier", path: "/supplier" },
+        { code: "SCR-11", label: "SPK", path: "/spk" },
+        { code: "SCR-12", label: "Progres Harian", path: "/progres" },
+        { code: "SCR-13", label: "Hasil QC", path: "/qc" },
+        { code: "SCR-16", label: "Pengiriman", path: "/pengiriman" },
       ];
 
     case ROLE.MARKETING:
       return [
         beranda,
-        { code: 'SCR-04', label: 'Data Buyer', path: '/buyer' },
-        { code: 'SCR-05', label: 'Order Baru', path: '/order/baru' },
-        { code: 'SCR-06', label: 'Daftar Order', path: '/order' },
+        { code: "SCR-04", label: "Data Buyer", path: "/buyer" },
+        { code: "SCR-05", label: "Order Baru", path: "/order/baru" },
+        { code: "SCR-06", label: "Daftar Order", path: "/order" },
       ];
 
     case ROLE.PPIC:
       return [
         beranda,
-        { code: 'SCR-06', label: 'Daftar Order', path: '/order' },
-        { code: 'SCR-09', label: 'Supplier', path: '/supplier' },
-        { code: 'SCR-10', label: 'Bahan Baku', path: '/bahan-baku' },
-        { code: 'SCR-11', label: 'SPK', path: '/spk' },
-        { code: 'SCR-12', label: 'Progres Harian', path: '/progres' },
-        { code: 'SCR-13', label: 'Hasil QC', path: '/qc' },
-        { code: 'SCR-16', label: 'Pengiriman', path: '/pengiriman' },
+        { code: "SCR-06", label: "Daftar Order", path: "/order" },
+        { code: "SCR-09", label: "Supplier", path: "/supplier" },
+        { code: "SCR-10", label: "Bahan Baku", path: "/bahan-baku" },
+        { code: "SCR-11", label: "SPK", path: "/spk" },
+        { code: "SCR-12", label: "Progres Harian", path: "/progres" },
+        { code: "SCR-13", label: "Hasil QC", path: "/qc" },
+        { code: "SCR-16", label: "Pengiriman", path: "/pengiriman" },
+        {
+          code: "SCR-18",
+          label: "Riwayat Pengiriman",
+          path: "/riwayat-pengiriman",
+        },
       ];
 
     case ROLE.SPV:
       return [
         beranda,
-        { code: 'SCR-11', label: 'SPK', path: '/spk' },
-        { code: 'SCR-12', label: 'Progres Harian', path: '/progres' },
+        { code: "SCR-11", label: "SPK", path: "/spk" },
+        { code: "SCR-12", label: "Progres Harian", path: "/progres" },
       ];
 
     case ROLE.QC:
       return [
         beranda,
-        { code: 'SCR-11', label: 'SPK', path: '/spk' },
-        { code: 'SCR-12', label: 'Progres Harian', path: '/progres' },
-        { code: 'SCR-13', label: 'Hasil QC', path: '/qc' },
+        { code: "SCR-11", label: "SPK", path: "/spk" },
+        { code: "SCR-12", label: "Progres Harian", path: "/progres" },
+        { code: "SCR-13", label: "Hasil QC", path: "/qc" },
       ];
 
     case ROLE.SUPERADMIN:
       return [
         beranda,
-        { code: 'SMBD-DATA', label: 'Penampil Data', path: '/smbd/data' },
-        { code: 'SMBD-SDM', label: 'SDM & Penggajian', path: '/smbd/sdm' },
-        { code: 'SMBD-JURNAL', label: 'Jurnal', path: '/smbd/jurnal' },
+        { code: "SMBD-DATA", label: "Penampil Data", path: "/smbd/data" },
+        { code: "SMBD-SDM", label: "SDM & Penggajian", path: "/smbd/sdm" },
+        { code: "SMBD-JURNAL", label: "Jurnal", path: "/smbd/jurnal" },
         {
-          code: 'SMBD-MORDER',
-          label: 'Master Order',
-          path: '/smbd/master-order',
+          code: "SMBD-MORDER",
+          label: "Master Order",
+          path: "/smbd/master-order",
         },
         {
-          code: 'SMBD-MPROD',
-          label: 'Master Produksi',
-          path: '/smbd/master-produksi',
+          code: "SMBD-MPROD",
+          label: "Master Produksi",
+          path: "/smbd/master-produksi",
         },
-        { code: 'SMBD-GUDANG', label: 'Gudang & Stok', path: '/smbd/gudang' },
-        { code: 'SMBD-KEU', label: 'Keuangan', path: '/smbd/keuangan' },
-        { code: 'SMBD-ASET', label: 'Aset & Maintenance', path: '/smbd/aset' },
+        { code: "SMBD-GUDANG", label: "Gudang & Stok", path: "/smbd/gudang" },
+        { code: "SMBD-KEU", label: "Keuangan", path: "/smbd/keuangan" },
+        { code: "SMBD-ASET", label: "Aset & Maintenance", path: "/smbd/aset" },
       ];
 
     default:
@@ -155,7 +160,7 @@ function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
 
 export class AuthService extends BaseService {
   constructor(private readonly repository: AuthRepository = authRepository) {
-    super('rsi');
+    super("rsi");
   }
 
   async login(
@@ -189,7 +194,7 @@ export class AuthService extends BaseService {
           user_id: user.id,
           username: user.username,
           action_type: ACTION_TYPE.LOGIN_GAGAL,
-          resource_type: 'app.users',
+          resource_type: "app.users",
           resource_id: user.id,
           device: meta.device,
           ip_address: meta.ip_address,
@@ -209,7 +214,7 @@ export class AuthService extends BaseService {
           user_id: user.id,
           username: user.username,
           action_type: ACTION_TYPE.LOGIN_GAGAL,
-          resource_type: 'app.users',
+          resource_type: "app.users",
           resource_id: user.id,
           device: meta.device,
           ip_address: meta.ip_address,
@@ -293,7 +298,7 @@ export class AuthService extends BaseService {
         user_id: user.id,
         username: user.username,
         action_type: ACTION_TYPE.LOGOUT,
-        resource_type: 'app.sessions',
+        resource_type: "app.sessions",
         resource_id: user.session_id,
         device: meta.device,
         ip_address: meta.ip_address,
@@ -311,8 +316,9 @@ export class AuthService extends BaseService {
       );
     }
 
-    const unread_notifications =
-      await this.repository.countUnreadNotifications(user.id);
+    const unread_notifications = await this.repository.countUnreadNotifications(
+      user.id,
+    );
 
     return {
       id: user.id,

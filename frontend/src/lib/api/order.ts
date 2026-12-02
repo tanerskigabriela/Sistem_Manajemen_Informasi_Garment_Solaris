@@ -166,6 +166,28 @@ export interface ReadyToShip {
   }[];
 }
 
+// SCR-18 Riwayat Pengiriman (GET /shipments/history)
+export interface ShipmentHistory {
+  shipments: {
+    id: string;
+    delivery_note_no: string;
+    ship_date: string;
+    shipment_status: string;
+    order_id: string;
+    order_code: string;
+    buyer_name: string;
+    expedition_name: string;
+    styles: string;
+    total_qty: number;
+  }[];
+  remaining: {
+    order_id: string;
+    order_code: string;
+    remaining_qty: number;
+    styles: { item_code: string; color: string; remaining_qty: number }[];
+  }[];
+}
+
 export interface ShipmentRow {
   id: string;
   delivery_note_no: string;
@@ -289,6 +311,8 @@ export const orderApi = {
   readyToShip: (orderId: string) => get<ReadyToShip>(`/orders/${orderId}/ready-to-ship`),
   shipments: (params: { page?: number; q?: string }) => getPaged<ShipmentRow>('/shipments', clean(params)),
   createShipment: (body: NewShipmentInput) => post<{ id: string; delivery_note_no: string }>('/shipments', body),
+  shipmentHistory: (params: { view: 'ORDER' | 'BUYER'; order_id?: string; buyer_id?: string }) =>
+    get<ShipmentHistory>('/shipments/history', clean(params)),
   deliveryNote: (id: string) => get<DeliveryNote>(`/shipments/${id}/delivery-note`),
 
   dashboard: () => get<DashboardData>('/dashboard'),

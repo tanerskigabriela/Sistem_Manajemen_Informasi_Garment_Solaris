@@ -1,6 +1,6 @@
 import sql from 'mssql';
 import { ORDER_LEVEL } from '../constants';
-import type { CreateShipmentInput, ListShipmentsQuery } from '../schemas/shipments.schema';
+import type { CreateShipmentInput, ListShipmentsQuery, ShipmentHistoryQuery } from '../schemas/shipments.schema';
 import { BaseRepository } from './base.repository';
 
 // Pengiriman (FSD 2.15). Tulis lewat sp_record_shipment, baca dari tabel shipments dan v_shipment_history (09).
@@ -114,6 +114,30 @@ const LIST_FROM = `
   JOIN garment.buyers b ON b.id = o.buyer_id
   JOIN garment.expeditions ex ON ex.id = sh.expedition_id`;
 
+// SCR-18: satu baris per surat jalan, style digabung jadi satu teks
+export interface ShipmentHistoryRow {
+  id: string;
+  delivery_note_no: string;
+  ship_date: string;
+  shipment_status: string;
+  order_id: string;
+  order_code: string;
+  buyer_name: string;
+  expedition_name: string;
+  styles: string;
+  total_qty: number;
+}
+
+// SCR-18: sisa kiriman per style (jumlah pesan - batal - terkirim)
+export interface RemainingRow {
+  order_id: string;
+  order_code: string;
+  item_code: string;
+  color: string;
+  ordered_qty: number;
+  shipped_qty: number;
+}
+
 export class ExpeditionRepository extends BaseRepository<Expedition> {
   constructor() {
     super('garment.expeditions');
@@ -202,6 +226,53 @@ export class ShipmentRepository extends BaseRepository<ShipmentRow> {
       .input('id', sql.UniqueIdentifier, id)
       .query<ShipmentRow>(`SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE sh.id = @id`);
     return result.recordset[0] ?? null;
+  }
+
+  // Riwayat pengiriman per order atau per buyer (FSD 2.16), dibaca dari v_shipment_history.
+  // Sisa kiriman hanya untuk order yang masih berjalan atau sudah selesai (bukan ditolak/ditarik/dibatalkan).
+  async history(query: ShipmentHistoryQuery): Promise<{ shipments: ShipmentHistoryRow[]; remaining: RemainingRow[] }> {
+    const pool = await this.getPool();
+    const request = pool.request();
+    let orderFilter: string;
+    if (query.view === 'ORDER') {
+      request.input('order_id', sql.UniqueIdentifier, query.order_id);
+      orderFilter = 'o.id = @order_id';
+    } else {
+      request.input('buyer_id', sql.UniqueIdentifier, query.buyer_id);
+      orderFilter = 'o.buyer_id = @buyer_id';
+    }
+    const result = await request.query(`
+      SELECT h.shipment_id AS id, h.delivery_note_no, CONVERT(CHAR(10), h.ship_date, 23) AS ship_date,
+             h.shipment_status, h.order_id, h.order_code, h.buyer_name, h.expedition_name,
+             STRING_AGG(h.item_code, ', ') WITHIN GROUP (ORDER BY h.item_code) AS styles,
+             SUM(h.total_qty) AS total_qty
+      FROM (
+        SELECT v.shipment_id, v.delivery_note_no, v.ship_date, v.shipment_status, v.order_id, v.order_code,
+               v.buyer_name, v.expedition_name, v.item_code, SUM(v.qty) AS total_qty
+        FROM garment.v_shipment_history v
+        JOIN garment.orders o ON o.id = v.order_id
+        WHERE ${orderFilter}
+        GROUP BY v.shipment_id, v.delivery_note_no, v.ship_date, v.shipment_status, v.order_id, v.order_code,
+                 v.buyer_name, v.expedition_name, v.item_code
+      ) h
+      GROUP BY h.shipment_id, h.delivery_note_no, h.ship_date, h.shipment_status, h.order_id, h.order_code,
+               h.buyer_name, h.expedition_name
+      ORDER BY h.ship_date DESC, h.delivery_note_no DESC;
+
+      SELECT o.id AS order_id, o.order_code, i.item_code, d.color,
+             SUM(z.qty - z.cancelled_qty) AS ordered_qty,
+             MAX(ISNULL(s.shipped_qty, 0)) AS shipped_qty
+      FROM garment.orders o
+      JOIN garment.order_details d ON d.order_id = o.id
+      JOIN garment.items i ON i.id = d.item_id
+      JOIN garment.order_detail_sizes z ON z.order_detail_id = d.id
+      LEFT JOIN (SELECT order_detail_id, SUM(qty) AS shipped_qty
+                 FROM garment.shipment_items GROUP BY order_detail_id) s ON s.order_detail_id = d.id
+      WHERE ${orderFilter} AND o.status IN ('DISETUJUI', 'DALAM_PRODUKSI', 'SELESAI')
+      GROUP BY o.id, o.order_code, d.id, i.item_code, d.color
+      ORDER BY o.order_code, i.item_code, d.color;`);
+    const sets = result.recordsets as unknown as [ShipmentHistoryRow[], RemainingRow[]];
+    return { shipments: sets[0], remaining: sets[1] };
   }
 
   // Sisa barang siap kirim per style per ukuran (fn_ready_to_ship milik C)

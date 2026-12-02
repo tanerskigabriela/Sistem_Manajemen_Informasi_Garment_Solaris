@@ -1,7 +1,7 @@
 import { ACTION_TYPE, ORDER_STATUS } from '../constants';
 import { exceedsReadyToShip, notFound, shipmentError } from '../errors/order.errors';
 import { ExpeditionRepository, ShipmentRepository } from '../repositories/shipments.repository';
-import type { CreateShipmentInput, ListExpeditionsQuery, ListShipmentsQuery } from '../schemas/shipments.schema';
+import type { CreateShipmentInput, ListExpeditionsQuery, ListShipmentsQuery, ShipmentHistoryQuery } from '../schemas/shipments.schema';
 import type { Actor } from '../utils/order-actor';
 import type { RequestMeta } from '../utils/request-meta';
 import { BaseService } from './base.service';
@@ -92,6 +92,22 @@ export class ShipmentService extends BaseService {
         last_page: Math.max(1, Math.ceil(total / query.per_page)),
       },
     };
+  }
+
+  // FSD 2.16: riwayat surat jalan + sisa kiriman per order (hanya style yang masih bersisa)
+  async history(query: ShipmentHistoryQuery) {
+    const { shipments, remaining } = await this.repo.history(query);
+    const orders = new Map<string, { order_id: string; order_code: string; remaining_qty: number; styles: { item_code: string; color: string; remaining_qty: number }[] }>();
+    for (const r of remaining) {
+      const left = r.ordered_qty - r.shipped_qty;
+      const order = orders.get(r.order_id) ?? { order_id: r.order_id, order_code: r.order_code, remaining_qty: 0, styles: [] };
+      if (left > 0) {
+        order.remaining_qty += left;
+        order.styles.push({ item_code: r.item_code, color: r.color, remaining_qty: left });
+      }
+      orders.set(r.order_id, order);
+    }
+    return { shipments, remaining: [...orders.values()] };
   }
 
   async deliveryNote(id: string) {
