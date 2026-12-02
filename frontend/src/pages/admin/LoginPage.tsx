@@ -207,7 +207,7 @@ export default function LoginPage() {
               </Button>
             </div>
 
-                        <p className="pt-1 text-center text-xs text-ink-muted">
+            <p className="pt-1 text-center text-xs text-ink-muted">
               <Link
                 to="/lupa-password"
                 className="font-bold text-ink underline decoration-brand underline-offset-2 hover:text-brand"
