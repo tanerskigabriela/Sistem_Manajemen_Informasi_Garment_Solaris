@@ -8,6 +8,7 @@ import { getPool } from '../db/pool';
 import { sendSuccess } from '../utils/response';
 import activityLogsRoutes from './activity-logs.routes';
 import authRoutes from './auth.routes';
+import notificationsRoutes from './notifications.routes';
 import orderRoutes from './order.routes';
 import produksiRoutes from './produksi.routes';
 import sessionsRoutes from './sessions.routes';
@@ -45,10 +46,11 @@ router.get(
   },
 );
 
-// Router modul A (auth, users, sessions, activity-logs, dst.)
+// Router modul A (auth, users, sessions, notifications, activity-logs, dst.)
 router.use(authRoutes);
 router.use(usersRoutes);
 router.use(sessionsRoutes);
+router.use(notificationsRoutes);
 router.use(activityLogsRoutes);
 
 // Router modul B (buyers, product-types, items, order-levels, orders, dst.)

@@ -130,28 +130,31 @@ export default function NotificationsPage() {
       header: 'Status',
       render: (row) => <Badge status={row.is_read ? 'DIBACA' : 'BARU'} />,
     },
-    {
+        {
       key: 'action',
       header: '',
-      render: (row) => (
-        <button
-          type="button"
-          disabled={openingId === row.id}
-          onClick={() => void handleOpen(row)}
-          className="cursor-pointer text-xs font-bold text-ink underline decoration-ink underline-offset-2 hover:text-brand hover:decoration-brand disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {openingId === row.id
-            ? 'Membuka...'
-            : row.link
-              ? 'Buka'
-              : row.is_read
-                ? 'Dibaca'
+      render: (row) => {
+        if (row.is_read && !row.link) {
+          return <span className="text-xs text-ink-muted">—</span>;
+        }
+        return (
+          <button
+            type="button"
+            disabled={openingId === row.id}
+            onClick={() => void handleOpen(row)}
+            className="cursor-pointer text-xs font-bold text-ink underline decoration-ink underline-offset-2 hover:text-brand hover:decoration-brand disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {openingId === row.id
+              ? 'Membuka...'
+              : row.link
+                ? 'Buka'
                 : 'Tandai dibaca'}
-        </button>
-      ),
+          </button>
+        );
+      },
     },
   ];
-
+  
   return (
     <div className="space-y-5">
       <div>

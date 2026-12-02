@@ -258,20 +258,12 @@ export async function fetchNotifications(
   }
 
   const res = await http.get<
-    ApiSuccessResponse<NotificationRecord[]> & { meta?: NotificationListMeta }
+    ApiSuccessResponse<NotificationRecord[]> & { meta: NotificationListMeta }
   >('/notifications', { params: query });
-
-  const fallbackMeta: NotificationListMeta = {
-    unread_count: res.data.data.filter((n) => !n.is_read).length,
-    current_page: params.page ?? 1,
-    per_page: params.per_page ?? 20,
-    total: res.data.data.length,
-    last_page: 1,
-  };
 
   return {
     items: res.data.data,
-    meta: res.data.meta ?? fallbackMeta,
+    meta: res.data.meta,
   };
 }
 

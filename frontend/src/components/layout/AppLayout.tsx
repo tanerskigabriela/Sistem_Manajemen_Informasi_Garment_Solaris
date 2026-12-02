@@ -83,6 +83,7 @@ export function AppLayout() {
   );
   const [popupNotif, setPopupNotif] = useState<NotificationRecord | null>(null);
   const seenIdsRef = useRef<Set<string>>(new Set());
+  const lastSinceRef = useRef<string | undefined>(undefined);
   const initializedRef = useRef(false);
 
   useEffect(() => {
@@ -96,19 +97,28 @@ export function AppLayout() {
 
     async function pollNotifications() {
       try {
-        const res = await fetchNotifications({ unread: true, per_page: 5 });
+        const res = await fetchNotifications({
+          unread: true,
+          since: initializedRef.current ? lastSinceRef.current : undefined,
+          per_page: 5,
+        });
         if (cancelled) return;
 
         setUnreadCount(res.meta.unread_count);
 
         if (!initializedRef.current) {
           res.items.forEach((n) => seenIdsRef.current.add(n.id));
+          lastSinceRef.current =
+            res.items[0]?.created_at ?? new Date().toISOString();
           initializedRef.current = true;
           return;
         }
 
         const newest = res.items.find((n) => !seenIdsRef.current.has(n.id));
         res.items.forEach((n) => seenIdsRef.current.add(n.id));
+        if (res.items[0]?.created_at) {
+          lastSinceRef.current = res.items[0].created_at;
+        }
         if (newest) {
           setPopupNotif(newest);
         }
