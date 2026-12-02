@@ -53,6 +53,36 @@ export interface UpdateUserPayload {
   is_active?: boolean;
 }
 
+export interface ChangePasswordPayload {
+  current_password: string;
+  new_password: string;
+  confirm_password: string;
+}
+
+export interface ResetPasswordPayload {
+  new_password: string;
+}
+
+export interface ActiveSessionRecord {
+  session_id: string;
+  user_id: string;
+  username: string;
+  full_name: string;
+  role_code: RoleCode;
+  device: string | null;
+  ip_address: string | null;
+  login_at: string;
+  last_activity_at: string;
+  is_current: boolean;
+}
+
+export interface ListSessionsParams {
+  page?: number;
+  per_page?: number;
+  q?: string;
+  role_code?: RoleCode;
+}
+
 export interface ActivityLogRecord {
   id: number;
   user_id: string | null;
@@ -76,6 +106,12 @@ export interface ListActivityLogsParams {
   resource_type?: string;
   date_from?: string;
   date_to?: string;
+}
+
+export async function changePassword(
+  payload: ChangePasswordPayload,
+): Promise<void> {
+  await http.post<ApiSuccessResponse<null>>('/auth/change-password', payload);
 }
 
 export async function fetchUsers(
@@ -137,6 +173,54 @@ export async function updateUser(
     payload,
   );
   return res.data.data;
+}
+
+export async function unlockUser(id: string): Promise<UserRecord> {
+  const res = await http.post<ApiSuccessResponse<UserRecord>>(
+    `/users/${id}/unlock`,
+  );
+  return res.data.data;
+}
+
+export async function resetUserPassword(
+  id: string,
+  payload: ResetPasswordPayload,
+): Promise<UserRecord> {
+  const res = await http.post<ApiSuccessResponse<UserRecord>>(
+    `/users/${id}/reset-password`,
+    payload,
+  );
+  return res.data.data;
+}
+
+export async function fetchSessions(
+  params: ListSessionsParams = {},
+): Promise<{ items: ActiveSessionRecord[]; meta: PaginationMeta }> {
+  const query: Record<string, string | number> = {
+    page: params.page ?? 1,
+    per_page: params.per_page ?? 20,
+  };
+  if (params.q && params.q.trim()) query.q = params.q.trim();
+  if (params.role_code) query.role_code = params.role_code;
+
+  const res = await http.get<ApiSuccessResponse<ActiveSessionRecord[]>>(
+    '/sessions',
+    { params: query },
+  );
+
+  return {
+    items: res.data.data,
+    meta: res.data.meta ?? {
+      current_page: params.page ?? 1,
+      per_page: params.per_page ?? 20,
+      total: res.data.data.length,
+      last_page: 1,
+    },
+  };
+}
+
+export async function terminateSession(id: string): Promise<void> {
+  await http.post<ApiSuccessResponse<null>>(`/sessions/${id}/terminate`);
 }
 
 export async function fetchActivityLogs(

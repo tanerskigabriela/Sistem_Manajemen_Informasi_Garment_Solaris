@@ -4,6 +4,7 @@ import type {
   AvailableEmployeesQuery,
   CreateUserInput,
   ListUsersQuery,
+  ResetPasswordInput,
   UpdateUserInput,
   UserIdParams,
 } from '../schemas/users.schema';
@@ -82,6 +83,62 @@ export async function updateUser(
     const meta = getRequestMeta(req);
     const updated = await usersService.updateUser(id, body, req.user, meta);
     sendSuccess(res, updated, 'Data pengguna berhasil diperbarui.');
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function unlockUser(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.user) {
+      throw new AppError(
+        401,
+        ERROR_CODE.AUTH_UNAUTHENTICATED,
+        ERROR_MESSAGE[ERROR_CODE.AUTH_UNAUTHENTICATED],
+      );
+    }
+
+    const { id } = req.params as unknown as UserIdParams;
+    const meta = getRequestMeta(req);
+    const updated = await usersService.unlockUser(id, req.user, meta);
+    sendSuccess(res, updated, 'Kunci akun pengguna berhasil dibuka.');
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function resetUserPassword(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.user) {
+      throw new AppError(
+        401,
+        ERROR_CODE.AUTH_UNAUTHENTICATED,
+        ERROR_MESSAGE[ERROR_CODE.AUTH_UNAUTHENTICATED],
+      );
+    }
+
+    const { id } = req.params as unknown as UserIdParams;
+    const body = req.body as ResetPasswordInput;
+    const meta = getRequestMeta(req);
+    const updated = await usersService.resetUserPassword(
+      id,
+      body,
+      req.user,
+      meta,
+    );
+    sendSuccess(
+      res,
+      updated,
+      'Password pengguna berhasil direset. Pengguna wajib mengganti password saat login berikutnya.',
+    );
   } catch (error) {
     next(error);
   }

@@ -14,6 +14,7 @@ import {
 import type {
   CreateUserInput,
   ListUsersQuery,
+  ResetPasswordInput,
   UpdateUserInput,
 } from '../schemas/users.schema';
 import type { AuthUser } from '../types/express';
@@ -193,7 +194,7 @@ export class UsersService extends BaseService {
         );
       }
 
-            if (
+      if (
         existing.role_code === ROLE.PIMPINAN &&
         (input.is_active === false ||
           (input.role_code && input.role_code !== ROLE.PIMPINAN))
@@ -244,6 +245,126 @@ export class UsersService extends BaseService {
           role_code: nextRole,
           is_active: nextActive,
         },
+        device: meta.device,
+        ip_address: meta.ip_address,
+      });
+    });
+
+    const updated = await this.repository.findById(targetUserId);
+    if (!updated) {
+      throw new AppError(
+        500,
+        ERROR_CODE.SYS_INTERNAL,
+        ERROR_MESSAGE[ERROR_CODE.SYS_INTERNAL],
+      );
+    }
+
+    return updated;
+  }
+
+  async unlockUser(
+    targetUserId: string,
+    actor: AuthUser,
+    meta: RequestMeta,
+  ): Promise<UserRecord> {
+    await this.runInTransaction(async (tx) => {
+      const existing = await this.repository.findByIdForUpdate(
+        tx,
+        targetUserId,
+      );
+      if (!existing) {
+        throw new AppError(
+          404,
+          ERROR_CODE.SYS_INTERNAL,
+          'Data tidak ditemukan.',
+        );
+      }
+
+      if (existing.role_code === ROLE.SUPERADMIN) {
+        throw new AppError(
+          403,
+          ERROR_CODE.AUTH_FORBIDDEN,
+          ERROR_MESSAGE[ERROR_CODE.AUTH_FORBIDDEN],
+        );
+      }
+
+      if (!existing.is_locked) {
+        throw new AppError(
+          409,
+          ERROR_CODE.USER_NOT_LOCKED,
+          ERROR_MESSAGE[ERROR_CODE.USER_NOT_LOCKED],
+        );
+      }
+
+      await this.repository.unlockAccount(tx, targetUserId);
+
+      await this.recordActivity(tx, {
+        user_id: actor.id,
+        username: actor.username,
+        action_type: ACTION_TYPE.BUKA_KUNCI,
+        resource_type: 'app.users',
+        resource_id: targetUserId,
+        old_values: { is_locked: true },
+        new_values: { is_locked: false, failed_login_count: 0 },
+        device: meta.device,
+        ip_address: meta.ip_address,
+      });
+    });
+
+    const updated = await this.repository.findById(targetUserId);
+    if (!updated) {
+      throw new AppError(
+        500,
+        ERROR_CODE.SYS_INTERNAL,
+        ERROR_MESSAGE[ERROR_CODE.SYS_INTERNAL],
+      );
+    }
+
+    return updated;
+  }
+
+  async resetUserPassword(
+    targetUserId: string,
+    input: ResetPasswordInput,
+    actor: AuthUser,
+    meta: RequestMeta,
+  ): Promise<UserRecord> {
+    const passwordHash = await bcrypt.hash(input.new_password, BCRYPT_ROUNDS);
+
+    await this.runInTransaction(async (tx) => {
+      const existing = await this.repository.findByIdForUpdate(
+        tx,
+        targetUserId,
+      );
+      if (!existing) {
+        throw new AppError(
+          404,
+          ERROR_CODE.SYS_INTERNAL,
+          'Data tidak ditemukan.',
+        );
+      }
+
+      if (existing.role_code === ROLE.SUPERADMIN) {
+        throw new AppError(
+          403,
+          ERROR_CODE.AUTH_FORBIDDEN,
+          ERROR_MESSAGE[ERROR_CODE.AUTH_FORBIDDEN],
+        );
+      }
+
+      if (targetUserId.toLowerCase() === actor.id.toLowerCase()) {
+        throw new AppError(
+          409,
+          ERROR_CODE.AUTH_FORBIDDEN,
+          'Gunakan menu Ganti Password untuk mengubah password akun sendiri.',
+        );
+      }
+
+      // sp_reset_password sudah mencatat log RESET_PASSWORD di dalam DB
+      await this.repository.resetPasswordByAdmin(tx, {
+        target_user_id: targetUserId,
+        new_password_hash: passwordHash,
+        handled_by: actor.id,
         device: meta.device,
         ip_address: meta.ip_address,
       });

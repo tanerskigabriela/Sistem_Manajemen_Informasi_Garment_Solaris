@@ -25,8 +25,10 @@ export interface UserRecord {
 
 export interface UserLockRecord {
   id: string;
+  username: string;
   role_code: RoleCode;
   is_active: boolean;
+  is_locked: boolean;
 }
 
 export interface AvailableEmployeeRecord {
@@ -57,6 +59,14 @@ export interface UpdateUserRowParams {
   id: string;
   role_code: RoleCode;
   is_active: boolean;
+}
+
+export interface ResetPasswordParams {
+  target_user_id: string;
+  new_password_hash: string;
+  handled_by: string;
+  device: string;
+  ip_address: string;
 }
 
 export class UsersRepository extends BaseRepository<UserRecord> {
@@ -103,7 +113,7 @@ export class UsersRepository extends BaseRepository<UserRecord> {
     const result = await new sql.Request(tx)
       .input('id', sql.UniqueIdentifier, id)
       .query<UserLockRecord>(`
-        SELECT u.id, u.role_code, u.is_active
+        SELECT u.id, u.username, u.role_code, u.is_active, u.is_locked
         FROM app.users u WITH (UPDLOCK)
         WHERE u.id = @id
       `);
@@ -302,6 +312,31 @@ export class UsersRepository extends BaseRepository<UserRecord> {
             updated_at = SYSDATETIME()
         WHERE id = @id
       `);
+  }
+
+  async unlockAccount(tx: sql.Transaction, userId: string): Promise<void> {
+    await new sql.Request(tx)
+      .input('id', sql.UniqueIdentifier, userId)
+      .query(`
+        UPDATE app.users
+        SET is_locked = 0,
+            failed_login_count = 0,
+            updated_at = SYSDATETIME()
+        WHERE id = @id
+      `);
+  }
+
+  async resetPasswordByAdmin(
+    tx: sql.Transaction,
+    params: ResetPasswordParams,
+  ): Promise<void> {
+    await new sql.Request(tx)
+      .input('target_user_id', sql.UniqueIdentifier, params.target_user_id)
+      .input('new_password_hash', sql.VarChar(100), params.new_password_hash)
+      .input('handled_by', sql.UniqueIdentifier, params.handled_by)
+      .input('device', sql.NVarChar(150), params.device)
+      .input('ip_address', sql.VarChar(45), params.ip_address)
+      .execute('app.sp_reset_password');
   }
 
   async terminateSessionsOnDeactivate(

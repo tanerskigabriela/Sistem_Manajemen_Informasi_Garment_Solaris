@@ -43,6 +43,7 @@ export interface LoginServiceResult {
 }
 
 const DEFAULT_JWT_TTL_SECONDS = 8 * 60 * 60; // 8 jam (KONTRAK v1 Bagian 9)
+const BCRYPT_ROUNDS = 10;
 
 function getJwtConfig(): { secret: string; ttlSeconds: number } {
   const secret = process.env.JWT_SECRET;
@@ -75,6 +76,7 @@ function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
       return [
         beranda,
         { code: 'SCR-03', label: 'Manajemen Pengguna', path: '/pengguna' },
+        { code: 'SCR-22', label: 'Sesi Aktif', path: '/sesi' },
         { code: 'SCR-23', label: 'Log Aktivitas', path: '/log-aktivitas' },
       ];
 
@@ -301,6 +303,55 @@ export class AuthService extends BaseService {
         action_type: ACTION_TYPE.LOGOUT,
         resource_type: 'app.sessions',
         resource_id: user.session_id,
+        device: meta.device,
+        ip_address: meta.ip_address,
+      });
+    });
+  }
+
+  async changePassword(
+    actor: AuthUser,
+    currentPassword: string,
+    newPassword: string,
+    meta: RequestMeta,
+  ): Promise<void> {
+    const user = await this.repository.findById(actor.id);
+    if (!user) {
+      throw new AppError(
+        401,
+        ERROR_CODE.AUTH_SESSION_INVALID,
+        ERROR_MESSAGE[ERROR_CODE.AUTH_SESSION_INVALID],
+      );
+    }
+
+    const isCurrentValid = await bcrypt.compare(
+      currentPassword,
+      user.password_hash,
+    );
+        if (!isCurrentValid) {
+      throw new AppError(
+        400,
+        ERROR_CODE.AUTH_INVALID_CREDENTIALS,
+        'Password lama tidak sesuai.',
+        [
+          {
+            field: 'current_password',
+            message: 'Password lama tidak sesuai.',
+          },
+        ],
+      );
+    }
+
+    const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+
+    await this.runInTransaction(async (tx) => {
+      await this.repository.updatePassword(tx, actor.id, newHash);
+      await this.recordActivity(tx, {
+        user_id: actor.id,
+        username: actor.username,
+        action_type: ACTION_TYPE.GANTI_PASSWORD,
+        resource_type: 'app.users',
+        resource_id: actor.id,
         device: meta.device,
         ip_address: meta.ip_address,
       });
