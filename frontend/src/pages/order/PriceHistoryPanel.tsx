@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Input } from '../../components/ui';
-import { formatCurrency, formatDate } from '../../lib/format';
+import { formatCurrency, formatDate, formatPercent } from '../../lib/format';
 import { parseApiError } from '../../lib/http';
 import { orderApi, type PriceHistoryRow } from '../../lib/api/order';
 import { required, validateForm } from '../../lib/validation';
@@ -65,7 +65,17 @@ export default function PriceHistoryPanel({
     { key: 'kode', header: 'Kode Barang', render: (r) => r.item_code },
     { key: 'style', header: 'Nama Style', render: (r) => `${r.buyer_style_name ?? r.item_name} (${r.color})` },
     { key: 'buyer', header: 'Buyer', render: (r) => <span title={r.buyer_name}>{r.buyer_code}</span> },
-    { key: 'harga', header: 'Harga/pcs', align: 'right', render: (r) => formatCurrency(r.unit_price, r.currency) },
+    {
+      key: 'harga',
+      header: 'Harga/pcs',
+      align: 'right',
+      render: (r) => (
+        <>
+          {formatCurrency(r.unit_price, r.currency)}
+          {r.discount_pct > 0 && <span className="block text-xs text-ink-muted">diskon {formatPercent(r.discount_pct)}</span>}
+        </>
+      ),
+    },
     { key: 'bahan', header: 'Harga bahan', render: (r) => <span className="whitespace-normal">{materialText(r)}</span> },
     { key: 'status', header: 'Status', render: (r) => <Badge status={r.order_status} /> },
     ...(onUse
@@ -111,6 +121,9 @@ export default function PriceHistoryPanel({
       </div>
 
       {error && <Alert variant="danger" title="Gagal memuat data" message={error} onRetry={() => void search()} />}
+
+      {/* Pencarian pertama (misalnya dibuka dari SCR-05) belum punya hasil: tampilkan teks memuat */}
+      {loading && rows === null && <p className="text-sm text-ink-muted">Memuat riwayat harga...</p>}
 
       {/* 3. Tabel riwayat harga */}
       {rows && (
