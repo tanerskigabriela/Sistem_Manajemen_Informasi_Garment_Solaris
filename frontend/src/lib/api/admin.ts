@@ -83,6 +83,26 @@ export interface ListSessionsParams {
   role_code?: RoleCode;
 }
 
+export interface NotificationRecord {
+  id: string;
+  event_code: string;
+  message: string;
+  link: string | null;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface NotificationListMeta extends PaginationMeta {
+  unread_count: number;
+}
+
+export interface ListNotificationsParams {
+  page?: number;
+  per_page?: number;
+  unread?: boolean;
+  since?: string;
+}
+
 export interface ActivityLogRecord {
   id: number;
   user_id: string | null;
@@ -221,6 +241,51 @@ export async function fetchSessions(
 
 export async function terminateSession(id: string): Promise<void> {
   await http.post<ApiSuccessResponse<null>>(`/sessions/${id}/terminate`);
+}
+
+export async function fetchNotifications(
+  params: ListNotificationsParams = {},
+): Promise<{ items: NotificationRecord[]; meta: NotificationListMeta }> {
+  const query: Record<string, string | number> = {
+    page: params.page ?? 1,
+    per_page: params.per_page ?? 20,
+  };
+  if (params.unread !== undefined) {
+    query.unread = params.unread ? 'true' : 'false';
+  }
+  if (params.since) {
+    query.since = params.since;
+  }
+
+  const res = await http.get<
+    ApiSuccessResponse<NotificationRecord[]> & { meta?: NotificationListMeta }
+  >('/notifications', { params: query });
+
+  const fallbackMeta: NotificationListMeta = {
+    unread_count: res.data.data.filter((n) => !n.is_read).length,
+    current_page: params.page ?? 1,
+    per_page: params.per_page ?? 20,
+    total: res.data.data.length,
+    last_page: 1,
+  };
+
+  return {
+    items: res.data.data,
+    meta: res.data.meta ?? fallbackMeta,
+  };
+}
+
+export async function markNotificationRead(id: string): Promise<void> {
+  await http.patch<ApiSuccessResponse<{ id: string; is_read: boolean }>>(
+    `/notifications/${id}/read`,
+  );
+}
+
+export async function markAllNotificationsRead(): Promise<{ updated: number }> {
+  const res = await http.patch<ApiSuccessResponse<{ updated: number }>>(
+    '/notifications/read-all',
+  );
+  return res.data.data;
 }
 
 export async function fetchActivityLogs(

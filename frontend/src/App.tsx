@@ -6,6 +6,7 @@ import ActivityLogsPage from './pages/admin/ActivityLogsPage';
 import BerandaPage from './pages/admin/BerandaPage';
 import ChangePasswordPage from './pages/admin/ChangePasswordPage';
 import LoginPage from './pages/admin/LoginPage';
+import NotificationsPage from './pages/admin/NotificationsPage';
 import SessionsPage from './pages/admin/SessionsPage';
 import UsersPage from './pages/admin/UsersPage';
 import BuyerPage from './pages/order/BuyerPage';
@@ -36,9 +37,10 @@ export default function App() {
           {/* Seluruh halaman terautentikasi memakai AppLayout */}
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
-              {/* Milik A — Semua role (SCR-02, SCR-20) */}
+              {/* Milik A — Semua role (SCR-02, SCR-20, SCR-24) */}
               <Route path="/beranda" element={<BerandaPage />} />
               <Route path="/ganti-password" element={<ChangePasswordPage />} />
+              <Route path="/notifikasi" element={<NotificationsPage />} />
 
               {/* Milik A — Khusus ADMIN */}
               <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
@@ -87,7 +89,6 @@ export default function App() {
                   path="/riwayat-pengiriman"
                   element={<ShipmentHistoryPage />}
                 />
-                <Route path="/riwayat-pengiriman" element={<ShipmentHistoryPage />} />
                 <Route path="/rekap" element={<ProductionReportPage />} />
                 <Route
                   path="/pengiriman/:id/surat-jalan"

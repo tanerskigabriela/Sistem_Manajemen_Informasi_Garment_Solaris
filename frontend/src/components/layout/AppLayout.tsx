@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Link,
   Navigate,
@@ -8,7 +8,14 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { formatRole } from '../../lib/format';
+import {
+  fetchNotifications,
+  markNotificationRead,
+  type NotificationRecord,
+} from '../../lib/api/admin';
+import { formatDateTime, formatRole } from '../../lib/format';
+
+const POLL_INTERVAL_MS = 30_000; // 30 detik sesuai KONTRAK v1 Bagian 11 & TSD 3.3.16
 
 function SolarisSunMark() {
   return (
@@ -64,11 +71,62 @@ function SolarisSunMark() {
 }
 
 export function AppLayout() {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshMe } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  // State notifikasi real-time (polling 30 detik) & pop-up
+  const [unreadCount, setUnreadCount] = useState<number>(
+    user?.unread_notifications ?? 0,
+  );
+  const [popupNotif, setPopupNotif] = useState<NotificationRecord | null>(null);
+  const seenIdsRef = useRef<Set<string>>(new Set());
+  const initializedRef = useRef(false);
+
+  useEffect(() => {
+    setUnreadCount(user?.unread_notifications ?? 0);
+  }, [user?.unread_notifications]);
+
+  useEffect(() => {
+    if (!user || user.must_change_password) return;
+
+    let cancelled = false;
+
+    async function pollNotifications() {
+      try {
+        const res = await fetchNotifications({ unread: true, per_page: 5 });
+        if (cancelled) return;
+
+        setUnreadCount(res.meta.unread_count);
+
+        if (!initializedRef.current) {
+          res.items.forEach((n) => seenIdsRef.current.add(n.id));
+          initializedRef.current = true;
+          return;
+        }
+
+        const newest = res.items.find((n) => !seenIdsRef.current.has(n.id));
+        res.items.forEach((n) => seenIdsRef.current.add(n.id));
+        if (newest) {
+          setPopupNotif(newest);
+        }
+      } catch {
+        // Abaikan error sementara saat polling latar belakang
+      }
+    }
+
+    void pollNotifications();
+    const timer = window.setInterval(() => {
+      void pollNotifications();
+    }, POLL_INTERVAL_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [user?.id, user?.must_change_password]);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -80,12 +138,37 @@ export function AppLayout() {
     }
   }
 
+  async function handlePopupOpen(notif: NotificationRecord) {
+    setPopupNotif(null);
+    try {
+      await markNotificationRead(notif.id);
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+      await refreshMe();
+    } catch {
+      // Tetap arahkan pengguna meski gagal tandai dibaca
+    }
+    if (notif.link) {
+      navigate(notif.link);
+    } else {
+      navigate('/notifikasi');
+    }
+  }
+
+  async function handlePopupMarkRead(notif: NotificationRecord) {
+    setPopupNotif(null);
+    try {
+      await markNotificationRead(notif.id);
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+      await refreshMe();
+    } catch {
+      // Abaikan
+    }
+  }
+
   // Wajib ganti password setelah reset oleh Admin (ERR-AUTH-07)
   if (user?.must_change_password && location.pathname !== '/ganti-password') {
     return <Navigate to="/ganti-password" replace />;
   }
-
-  const unreadCount = user?.unread_notifications ?? 0;
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
@@ -115,14 +198,15 @@ export function AppLayout() {
         </div>
 
         <div className="flex items-center gap-2.5 sm:gap-3.5">
-          {/* Ikon lonceng notifikasi (SCR-02 ⑤) */}
-          <span
+          {/* Ikon lonceng notifikasi (SCR-02 ⑤ -> SCR-24) */}
+          <Link
+            to="/notifikasi"
             aria-label={
               unreadCount > 0
                 ? `Notifikasi (${unreadCount} belum dibaca)`
                 : 'Notifikasi'
             }
-            className="relative rounded-full p-2 text-ink"
+            className="relative rounded-full p-2 text-ink transition-colors hover:bg-pale-gold"
           >
             <svg
               width="20"
@@ -138,7 +222,7 @@ export function AppLayout() {
                 {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}
-          </span>
+          </Link>
 
           {/* Nama dan peran pengguna (SCR-02 ②) */}
           {user && (
@@ -166,6 +250,48 @@ export function AppLayout() {
           </button>
         </div>
       </header>
+
+      {/* Pop-up Notifikasi Baru (FSD-2.24 & Mockup Figma FSD-21.png / 24.png) */}
+      {popupNotif && (
+        <div
+          role="status"
+          className="no-print fixed top-20 right-5 z-50 w-80 max-w-[calc(100vw-2.5rem)] rounded-xl border border-line border-l-4 border-l-solar-amber bg-surface p-4 shadow-lg"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-xs font-bold text-ink">Notifikasi baru</p>
+            <button
+              type="button"
+              onClick={() => setPopupNotif(null)}
+              className="cursor-pointer text-xs text-ink-muted hover:text-ink"
+              aria-label="Tutup pop-up notifikasi"
+            >
+              ✕
+            </button>
+          </div>
+          <p className="mt-1.5 text-xs leading-relaxed text-ink">
+            {popupNotif.message}
+          </p>
+          <div className="mt-3 flex items-center gap-3 text-[11px]">
+            <span className="text-ink-muted">
+              {formatDateTime(popupNotif.created_at)}
+            </span>
+            <button
+              type="button"
+              onClick={() => void handlePopupOpen(popupNotif)}
+              className="cursor-pointer font-bold text-ink underline underline-offset-2 hover:text-brand"
+            >
+              Buka
+            </button>
+            <button
+              type="button"
+              onClick={() => void handlePopupMarkRead(popupNotif)}
+              className="cursor-pointer font-semibold text-ink-muted underline underline-offset-2 hover:text-ink"
+            >
+              Tandai dibaca
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Body: Sidebar Hangat + Konten Utama */}
       <div className="flex min-h-0 flex-1">
