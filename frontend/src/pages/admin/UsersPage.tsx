@@ -15,12 +15,14 @@ import { useAuth } from '../../contexts/AuthContext';
 import {
   createUser,
   fetchAvailableEmployees,
+  fetchPasswordResetRequests,
   fetchUsers,
   resetUserPassword,
   unlockUser,
   updateUser,
   type AssignableRoleCode,
   type AvailableEmployeeRecord,
+  type PasswordResetRequestRecord,
   type UserRecord,
 } from '../../lib/api/admin';
 import { formatDateTime, formatRole } from '../../lib/format';
@@ -33,6 +35,14 @@ import {
   validateForm,
 } from '../../lib/validation';
 import type { PaginationMeta, RoleCode } from '../../types/api';
+
+type UsersTab = 'accounts' | 'reset-requests';
+
+interface ResetModalTarget {
+  id: string;
+  username: string;
+  full_name: string;
+}
 
 const ASSIGNABLE_ROLE_OPTIONS: SelectOption[] = [
   { value: 'ADMIN', label: 'Administrator Sistem' },
@@ -55,6 +65,11 @@ const FILTER_STATUS_OPTIONS: SelectOption[] = [
   { value: 'false', label: 'Nonaktif' },
 ];
 
+const RESET_STATUS_OPTIONS: SelectOption[] = [
+  { value: 'MENUNGGU', label: 'Menunggu' },
+  { value: 'SELESAI', label: 'Selesai' },
+];
+
 function getAccountStatusCode(row: UserRecord): string {
   if (row.is_locked) return 'TERKUNCI';
   return row.is_active ? 'AKTIF' : 'NONAKTIF';
@@ -62,9 +77,11 @@ function getAccountStatusCode(row: UserRecord): string {
 
 /**
  * SCR-03: Manajemen Pengguna (FSD-2.2, Gambar 3.3, KONTRAK v2 Bagian 15.1).
+ * Termasuk tab Permintaan Reset Password (FSD SCR-03 nomor ⑪).
  */
 export default function UsersPage() {
   const { user: currentUser } = useAuth();
+  const [activeTab, setActiveTab] = useState<UsersTab>('accounts');
 
   // State daftar akun
   const [users, setUsers] = useState<UserRecord[]>([]);
@@ -76,6 +93,21 @@ export default function UsersPage() {
   const [filterStatus, setFilterStatus] = useState('');
   const [loadingList, setLoadingList] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
+
+  // State tab Permintaan Reset Password
+  const [resetRequests, setResetRequests] = useState<
+    PasswordResetRequestRecord[]
+  >([]);
+  const [resetReqMeta, setResetReqMeta] = useState<PaginationMeta | undefined>(
+    undefined,
+  );
+  const [resetReqPage, setResetReqPage] = useState(1);
+  const [resetReqStatus, setResetReqStatus] = useState<'MENUNGGU' | 'SELESAI'>(
+    'MENUNGGU',
+  );
+  const [pendingResetCount, setPendingResetCount] = useState(0);
+  const [loadingResetReqs, setLoadingResetReqs] = useState(true);
+  const [resetReqError, setResetReqError] = useState<string | null>(null);
 
   // State daftar karyawan yang belum punya akun (KONTRAK v2)
   const [employees, setEmployees] = useState<AvailableEmployeeRecord[]>([]);
@@ -111,8 +143,8 @@ export default function UsersPage() {
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [submittingUnlock, setSubmittingUnlock] = useState(false);
 
-  // State Modal Reset Password
-  const [resetTarget, setResetTarget] = useState<UserRecord | null>(null);
+  // State Modal Reset Password (dipakai bersama oleh tab Daftar Akun & Permintaan Reset)
+  const [resetTarget, setResetTarget] = useState<ResetModalTarget | null>(null);
   const [resetPasswordValue, setResetPasswordValue] = useState('');
   const [resetFieldError, setResetFieldError] = useState<string | undefined>(
     undefined,
@@ -141,6 +173,27 @@ export default function UsersPage() {
     }
   }, [page, appliedSearch, filterRole, filterStatus]);
 
+  const loadResetRequests = useCallback(async () => {
+    setLoadingResetReqs(true);
+    setResetReqError(null);
+    try {
+      const res = await fetchPasswordResetRequests({
+        status: resetReqStatus,
+        page: resetReqPage,
+        per_page: 20,
+      });
+      setResetRequests(res.items);
+      setResetReqMeta(res.meta);
+      if (resetReqStatus === 'MENUNGGU') {
+        setPendingResetCount(res.meta.total);
+      }
+    } catch (error) {
+      setResetReqError(parseApiError(error).message);
+    } finally {
+      setLoadingResetReqs(false);
+    }
+  }, [resetReqStatus, resetReqPage]);
+
   const loadAvailableEmployees = useCallback(async () => {
     setLoadingEmployees(true);
     setEmployeesError(null);
@@ -157,6 +210,10 @@ export default function UsersPage() {
   useEffect(() => {
     void loadUsers();
   }, [loadUsers]);
+
+  useEffect(() => {
+    void loadResetRequests();
+  }, [loadResetRequests]);
 
   useEffect(() => {
     void loadAvailableEmployees();
@@ -291,8 +348,8 @@ export default function UsersPage() {
     }
   }
 
-  function openResetModal(row: UserRecord) {
-    setResetTarget(row);
+  function openResetModal(target: ResetModalTarget) {
+    setResetTarget(target);
     setResetPasswordValue('');
     setResetFieldError(undefined);
     setResetApiError(null);
@@ -321,7 +378,7 @@ export default function UsersPage() {
       setSuccessMessage(
         `Password akun "${updated.username}" berhasil direset. Sesi aktifnya diakhiri dan pengguna wajib mengganti password saat login.`,
       );
-      await loadUsers();
+      await Promise.all([loadUsers(), loadResetRequests()]);
     } catch (error) {
       const parsed = parseApiError(error);
       if (parsed.errors.length > 0) {
@@ -334,11 +391,11 @@ export default function UsersPage() {
     }
   }
 
-  const isSelf = (row: UserRecord) =>
-    currentUser?.id.toLowerCase() === row.id.toLowerCase();
+  const isSelfId = (userId: string) =>
+    currentUser?.id.toLowerCase() === userId.toLowerCase();
 
   const cannotDeactivate = (row: UserRecord) =>
-    isSelf(row) || row.role_code === 'PIMPINAN';
+    isSelfId(row.id) || row.role_code === 'PIMPINAN';
 
   const employeeOptions: SelectOption[] = employees.map((emp) => ({
     value: emp.id,
@@ -392,7 +449,7 @@ export default function UsersPage() {
           return <span className="text-xs text-ink-muted">Terkunci sistem</span>;
         }
         const disableDeactivate = cannotDeactivate(row) && row.is_active;
-        const disableReset = isSelf(row);
+        const disableReset = isSelfId(row.id);
         return (
           <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
             <button
@@ -421,7 +478,13 @@ export default function UsersPage() {
                   ? 'Gunakan menu Ganti Password untuk akun sendiri'
                   : undefined
               }
-              onClick={() => openResetModal(row)}
+              onClick={() =>
+                openResetModal({
+                  id: row.id,
+                  username: row.username,
+                  full_name: row.full_name,
+                })
+              }
               className={[
                 'underline underline-offset-2',
                 disableReset
@@ -460,6 +523,74 @@ export default function UsersPage() {
     },
   ];
 
+  const resetRequestColumns: TableColumn<PasswordResetRequestRecord>[] = [
+    {
+      key: 'user',
+      header: 'Pengguna',
+      render: (row) => (
+        <div>
+          <p className="font-semibold text-ink">{row.full_name}</p>
+          <p className="font-mono text-xs text-ink-muted">
+            @{row.username} · {formatRole(row.role_code)}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'note',
+      header: 'Keterangan',
+      render: (row) => (
+        <span className="text-xs text-ink">{row.note || '-'}</span>
+      ),
+    },
+    {
+      key: 'requested_at',
+      header: 'Waktu Pengajuan',
+      render: (row) => (
+        <span className="whitespace-nowrap text-xs text-ink-muted">
+          {formatDateTime(row.requested_at)}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (row) => <Badge status={row.status} />,
+    },
+    {
+      key: 'action',
+      header: 'Aksi',
+      render: (row) => {
+        if (row.status !== 'MENUNGGU') {
+          return (
+            <span className="whitespace-nowrap text-xs text-ink-muted">
+              Selesai {row.handled_at ? formatDateTime(row.handled_at) : ''}
+            </span>
+          );
+        }
+        if (isSelfId(row.user_id)) {
+          return (
+            <span className="text-xs text-ink-muted">Gunakan Ganti Password</span>
+          );
+        }
+        return (
+          <Button
+            size="sm"
+            onClick={() =>
+              openResetModal({
+                id: row.user_id,
+                username: row.username,
+                full_name: row.full_name,
+              })
+            }
+          >
+            Reset Password
+          </Button>
+        );
+      },
+    },
+  ];
+
   return (
     <div className="space-y-5">
       {/* Header Layar */}
@@ -473,6 +604,40 @@ export default function UsersPage() {
         </p>
       </div>
 
+      {/* Tab Navigasi SCR-03 (Daftar Akun & Permintaan Reset) */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-line pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('accounts')}
+          className={[
+            'cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold transition-colors',
+            activeTab === 'accounts'
+              ? 'bg-sidebar-active text-ink shadow-[inset_0_-2px_0_0_var(--color-brand)]'
+              : 'text-ink-muted hover:bg-sidebar-hover hover:text-ink',
+          ].join(' ')}
+        >
+          Daftar Akun
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('reset-requests')}
+          className={[
+            'inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors',
+            activeTab === 'reset-requests'
+              ? 'bg-sidebar-active text-ink shadow-[inset_0_-2px_0_0_var(--color-brand)]'
+              : 'text-ink-muted hover:bg-sidebar-hover hover:text-ink',
+          ].join(' ')}
+        >
+          <span>Permintaan Reset</span>
+          {pendingResetCount > 0 && (
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-[11px] font-bold text-white">
+              {pendingResetCount}
+            </span>
+          )}
+        </button>
+      </div>
+
       {successMessage && (
         <Alert
           variant="success"
@@ -481,153 +646,206 @@ export default function UsersPage() {
         />
       )}
 
-      {/* Layout 2 Kolom sesuai mockup FSD Gambar 3.3 */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Kolom Kiri: Daftar Akun */}
-        <section className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6 lg:col-span-8">
-          <div className="flex flex-wrap items-end justify-between gap-3">
+      {activeTab === 'accounts' ? (
+        /* Layout 2 Kolom sesuai mockup FSD Gambar 3.3 */
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Kolom Kiri: Daftar Akun */}
+          <section className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6 lg:col-span-8">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <h2 className="font-display text-[21px] font-semibold text-ink">
+                Daftar Akun
+              </h2>
+
+              <form
+                onSubmit={handleSearchSubmit}
+                className="flex flex-wrap items-end gap-2.5"
+              >
+                <Input
+                  label="Cari"
+                  placeholder="Nama / username..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  containerClassName="w-44"
+                />
+                <Select
+                  label="Peran"
+                  options={FILTER_ROLE_OPTIONS}
+                  value={filterRole}
+                  onChange={(e) => {
+                    setFilterRole(e.target.value);
+                    setPage(1);
+                  }}
+                  containerClassName="w-40"
+                />
+                <Select
+                  label="Status"
+                  options={FILTER_STATUS_OPTIONS}
+                  value={filterStatus}
+                  onChange={(e) => {
+                    setFilterStatus(e.target.value);
+                    setPage(1);
+                  }}
+                  containerClassName="w-36"
+                />
+                <Button type="submit" size="md" variant="secondary">
+                  Terapkan
+                </Button>
+              </form>
+            </div>
+
+            <Table
+              columns={columns}
+              data={users}
+              rowKey={(row) => row.id}
+              loading={loadingList}
+              error={listError}
+              onRetry={() => void loadUsers()}
+              emptyMessage="Tidak ada akun pengguna yang sesuai filter."
+              meta={meta}
+              onPageChange={setPage}
+            />
+          </section>
+
+          {/* Kolom Kanan: Tambah Akun (KONTRAK v2 — pilih karyawan) */}
+          <section className="h-fit rounded-2xl border border-line bg-surface p-5 sm:p-6 lg:col-span-4">
             <h2 className="font-display text-[21px] font-semibold text-ink">
-              Daftar Akun
+              Tambah Akun
             </h2>
+            <p className="mt-1 text-xs text-ink-muted">
+              Pilih karyawan aktif yang belum memiliki akun, lalu tentukan
+              username, password, dan peran.
+            </p>
 
             <form
-              onSubmit={handleSearchSubmit}
-              className="flex flex-wrap items-end gap-2.5"
+              onSubmit={(e) => void handleCreateSubmit(e)}
+              noValidate
+              className="mt-4 space-y-4"
             >
+              {formApiError && <Alert variant="danger" message={formApiError} />}
+
+              {employeesError ? (
+                <Alert
+                  variant="danger"
+                  message={employeesError}
+                  onRetry={() => void loadAvailableEmployees()}
+                />
+              ) : (
+                <Select
+                  label="Karyawan"
+                  required
+                  disabled={loadingEmployees || employees.length === 0}
+                  placeholder={
+                    loadingEmployees
+                      ? 'Memuat daftar karyawan...'
+                      : employees.length === 0
+                        ? 'Semua karyawan aktif sudah memiliki akun'
+                        : 'Pilih karyawan...'
+                  }
+                  options={employeeOptions}
+                  value={employeeId}
+                  onChange={(e) => setEmployeeId(e.target.value)}
+                  error={formErrors.employee_id}
+                />
+              )}
+
               <Input
-                label="Cari"
-                placeholder="Nama / username..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                containerClassName="w-44"
+                label="Username"
+                required
+                maxLength={50}
+                placeholder="Contoh: dewi.qc"
+                hint="4–50 karakter tanpa spasi (huruf, angka, ., _, -)"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                error={formErrors.username}
               />
+
+              <Input
+                label="Password"
+                type="password"
+                required
+                maxLength={72}
+                placeholder="Minimal 8 karakter"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                error={formErrors.password}
+              />
+
               <Select
                 label="Peran"
-                options={FILTER_ROLE_OPTIONS}
-                value={filterRole}
+                required
+                placeholder="Pilih peran..."
+                options={ASSIGNABLE_ROLE_OPTIONS}
+                value={roleCode}
+                onChange={(e) =>
+                  setRoleCode(e.target.value as AssignableRoleCode | '')
+                }
+                error={formErrors.role_code}
+              />
+
+              <div className="flex justify-end pt-2">
+                <Button
+                  type="submit"
+                  loading={submittingCreate}
+                  disabled={loadingEmployees || employees.length === 0}
+                >
+                  Simpan
+                </Button>
+              </div>
+            </form>
+          </section>
+        </div>
+      ) : (
+        /* Tab Permintaan Reset Password (FSD SCR-03 nomor ⑪) */
+        <section className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="font-display text-[21px] font-semibold text-ink">
+                Permintaan Reset Password
+              </h2>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Daftar permintaan reset password dari pengguna melalui halaman
+                Lupa Password (SCR-19).
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-end gap-2.5">
+              <Select
+                label="Status"
+                options={RESET_STATUS_OPTIONS}
+                value={resetReqStatus}
                 onChange={(e) => {
-                  setFilterRole(e.target.value);
-                  setPage(1);
+                  setResetReqStatus(e.target.value as 'MENUNGGU' | 'SELESAI');
+                  setResetReqPage(1);
                 }}
                 containerClassName="w-40"
               />
-              <Select
-                label="Status"
-                options={FILTER_STATUS_OPTIONS}
-                value={filterStatus}
-                onChange={(e) => {
-                  setFilterStatus(e.target.value);
-                  setPage(1);
-                }}
-                containerClassName="w-36"
-              />
-              <Button type="submit" size="md" variant="secondary">
-                Terapkan
+              <Button
+                variant="secondary"
+                onClick={() => void loadResetRequests()}
+                disabled={loadingResetReqs}
+              >
+                Muat Ulang
               </Button>
-            </form>
+            </div>
           </div>
 
           <Table
-            columns={columns}
-            data={users}
+            columns={resetRequestColumns}
+            data={resetRequests}
             rowKey={(row) => row.id}
-            loading={loadingList}
-            error={listError}
-            onRetry={() => void loadUsers()}
-            emptyMessage="Tidak ada akun pengguna yang sesuai filter."
-            meta={meta}
-            onPageChange={setPage}
+            loading={loadingResetReqs}
+            error={resetReqError}
+            onRetry={() => void loadResetRequests()}
+            emptyMessage={
+              resetReqStatus === 'MENUNGGU'
+                ? 'Tidak ada permintaan reset password yang menunggu.'
+                : 'Belum ada permintaan reset password yang selesai.'
+            }
+            meta={resetReqMeta}
+            onPageChange={setResetReqPage}
           />
         </section>
-
-        {/* Kolom Kanan: Tambah Akun (KONTRAK v2 — pilih karyawan) */}
-        <section className="h-fit rounded-2xl border border-line bg-surface p-5 sm:p-6 lg:col-span-4">
-          <h2 className="font-display text-[21px] font-semibold text-ink">
-            Tambah Akun
-          </h2>
-          <p className="mt-1 text-xs text-ink-muted">
-            Pilih karyawan aktif yang belum memiliki akun, lalu tentukan
-            username, password, dan peran.
-          </p>
-
-          <form
-            onSubmit={(e) => void handleCreateSubmit(e)}
-            noValidate
-            className="mt-4 space-y-4"
-          >
-            {formApiError && <Alert variant="danger" message={formApiError} />}
-
-            {employeesError ? (
-              <Alert
-                variant="danger"
-                message={employeesError}
-                onRetry={() => void loadAvailableEmployees()}
-              />
-            ) : (
-              <Select
-                label="Karyawan"
-                required
-                disabled={loadingEmployees || employees.length === 0}
-                placeholder={
-                  loadingEmployees
-                    ? 'Memuat daftar karyawan...'
-                    : employees.length === 0
-                      ? 'Semua karyawan aktif sudah memiliki akun'
-                      : 'Pilih karyawan...'
-                }
-                options={employeeOptions}
-                value={employeeId}
-                onChange={(e) => setEmployeeId(e.target.value)}
-                error={formErrors.employee_id}
-              />
-            )}
-
-            <Input
-              label="Username"
-              required
-              maxLength={50}
-              placeholder="Contoh: dewi.qc"
-              hint="4–50 karakter tanpa spasi (huruf, angka, ., _, -)"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              error={formErrors.username}
-            />
-
-            <Input
-              label="Password"
-              type="password"
-              required
-              maxLength={72}
-              placeholder="Minimal 8 karakter"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              error={formErrors.password}
-            />
-
-            <Select
-              label="Peran"
-              required
-              placeholder="Pilih peran..."
-              options={ASSIGNABLE_ROLE_OPTIONS}
-              value={roleCode}
-              onChange={(e) =>
-                setRoleCode(e.target.value as AssignableRoleCode | '')
-              }
-              error={formErrors.role_code}
-            />
-
-            <div className="flex justify-end pt-2">
-              <Button
-                type="submit"
-                loading={submittingCreate}
-                disabled={loadingEmployees || employees.length === 0}
-              >
-                Simpan
-              </Button>
-            </div>
-          </form>
-        </section>
-      </div>
+      )}
 
       {/* Modal Ubah Akun */}
       <Modal

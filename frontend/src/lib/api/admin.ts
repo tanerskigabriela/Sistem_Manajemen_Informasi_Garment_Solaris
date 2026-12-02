@@ -312,3 +312,89 @@ export async function fetchActivityLogs(
     },
   };
 }
+
+export interface PasswordResetRequestRecord {
+  id: string;
+  user_id: string;
+  username: string;
+  full_name: string;
+  role_code: RoleCode;
+  note: string | null;
+  status: 'MENUNGGU' | 'SELESAI';
+  requested_at: string;
+  handled_at: string | null;
+}
+
+export interface LoginHistoryRecord {
+  id: number;
+  created_at: string;
+  action_type: string;
+  device: string | null;
+  ip_address: string | null;
+}
+
+export async function requestPasswordReset(payload: {
+  username: string;
+  note?: string;
+}): Promise<string> {
+  const res = await http.post<ApiSuccessResponse<null>>(
+    '/auth/password-reset-requests',
+    payload,
+  );
+  return (
+    res.data.message ??
+    'Permintaan telah dikirim ke Administrator Sistem. Hubungi Administrator untuk menerima password sementara.'
+  );
+}
+
+export async function fetchPasswordResetRequests(params?: {
+  status?: 'MENUNGGU' | 'SELESAI';
+  page?: number;
+  per_page?: number;
+}): Promise<{ items: PasswordResetRequestRecord[]; meta: PaginationMeta }> {
+  const res = await http.get<ApiSuccessResponse<PasswordResetRequestRecord[]>>(
+    '/password-reset-requests',
+    {
+      params: {
+        status: params?.status ?? 'MENUNGGU',
+        page: params?.page ?? 1,
+        per_page: params?.per_page ?? 20,
+      },
+    },
+  );
+  return {
+    items: res.data.data,
+    meta: res.data.meta ?? {
+      current_page: params?.page ?? 1,
+      per_page: params?.per_page ?? 20,
+      total: res.data.data.length,
+      last_page: 1,
+    },
+  };
+}
+
+export async function fetchMyLoginHistory(params?: {
+  days?: 7 | 30 | 90;
+  page?: number;
+  per_page?: number;
+}): Promise<{ items: LoginHistoryRecord[]; meta: PaginationMeta }> {
+  const res = await http.get<ApiSuccessResponse<LoginHistoryRecord[]>>(
+    '/me/login-history',
+    {
+      params: {
+        days: params?.days ?? 30,
+        page: params?.page ?? 1,
+        per_page: params?.per_page ?? 20,
+      },
+    },
+  );
+  return {
+    items: res.data.data,
+    meta: res.data.meta ?? {
+      current_page: params?.page ?? 1,
+      per_page: params?.per_page ?? 20,
+      total: res.data.data.length,
+      last_page: 1,
+    },
+  };
+}

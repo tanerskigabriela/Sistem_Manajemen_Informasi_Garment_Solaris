@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Button, Input } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { parseApiError, toFieldErrorMap } from '../../lib/http';
@@ -208,7 +208,13 @@ export default function LoginPage() {
             </div>
 
             <p className="pt-1 text-center text-xs text-ink-muted">
-              Lupa password atau akun terkunci? Hubungi Administrator Sistem.
+              <Link
+                to="/lupa-password"
+                className="font-bold text-ink underline decoration-brand underline-offset-2 hover:text-brand"
+              >
+                Lupa password?
+              </Link>{' '}
+              atau akun terkunci? Ajukan reset ke Administrator Sistem.
             </p>
           </form>
         </section>

@@ -5,6 +5,8 @@ import { AuthProvider } from './contexts/AuthContext';
 import ActivityLogsPage from './pages/admin/ActivityLogsPage';
 import BerandaPage from './pages/admin/BerandaPage';
 import ChangePasswordPage from './pages/admin/ChangePasswordPage';
+import ForgotPasswordPage from './pages/admin/ForgotPasswordPage';
+import LoginHistoryPage from './pages/admin/LoginHistoryPage';
 import LoginPage from './pages/admin/LoginPage';
 import NotificationsPage from './pages/admin/NotificationsPage';
 import SessionsPage from './pages/admin/SessionsPage';
@@ -31,15 +33,17 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          {/* Publik — SCR-01 */}
+          {/* Publik — SCR-01 & SCR-19 */}
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/lupa-password" element={<ForgotPasswordPage />} />
 
           {/* Seluruh halaman terautentikasi memakai AppLayout */}
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
-              {/* Milik A — Semua role (SCR-02, SCR-20, SCR-24) */}
+              {/* Milik A — Semua role (SCR-02, SCR-20, SCR-21, SCR-24) */}
               <Route path="/beranda" element={<BerandaPage />} />
               <Route path="/ganti-password" element={<ChangePasswordPage />} />
+              <Route path="/riwayat-login" element={<LoginHistoryPage />} />
               <Route path="/notifikasi" element={<NotificationsPage />} />
 
               {/* Milik A — Khusus ADMIN */}

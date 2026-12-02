@@ -71,6 +71,12 @@ function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
     path: '/beranda',
   };
 
+  const riwayatLogin: MenuItem = {
+    code: 'SCR-21',
+    label: 'Riwayat Login Saya',
+    path: '/riwayat-login',
+  };
+
   switch (roleCode) {
     case ROLE.ADMIN:
       return [
@@ -78,6 +84,7 @@ function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
         { code: 'SCR-03', label: 'Manajemen Pengguna', path: '/pengguna' },
         { code: 'SCR-22', label: 'Sesi Aktif', path: '/sesi' },
         { code: 'SCR-23', label: 'Log Aktivitas', path: '/log-aktivitas' },
+        riwayatLogin,
       ];
 
     case ROLE.PIMPINAN:
@@ -95,6 +102,7 @@ function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
         { code: 'SCR-16', label: 'Pengiriman', path: '/pengiriman' },
         { code: 'SCR-18', label: 'Riwayat Pengiriman', path: '/riwayat-pengiriman' },
         { code: 'SCR-15', label: 'Rekap Produksi', path: '/rekap' },
+        riwayatLogin,
       ];
 
     case ROLE.MARKETING:
@@ -104,6 +112,7 @@ function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
         { code: 'SCR-05', label: 'Order Baru', path: '/order/baru' },
         { code: 'SCR-06', label: 'Daftar Order', path: '/order' },
         { code: 'SCR-07', label: 'Riwayat Harga', path: '/riwayat-harga' },
+        riwayatLogin,
       ];
 
     case ROLE.PPIC:
@@ -118,6 +127,7 @@ function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
         { code: 'SCR-16', label: 'Pengiriman', path: '/pengiriman' },
         { code: 'SCR-18', label: 'Riwayat Pengiriman', path: '/riwayat-pengiriman' },
         { code: 'SCR-15', label: 'Rekap Produksi', path: '/rekap' },
+        riwayatLogin,
       ];
 
     case ROLE.SPV:
@@ -125,6 +135,7 @@ function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
         beranda,
         { code: 'SCR-11', label: 'SPK', path: '/spk' },
         { code: 'SCR-12', label: 'Progres Harian', path: '/progres' },
+        riwayatLogin,
       ];
 
     case ROLE.QC:
@@ -133,6 +144,7 @@ function buildMenusForRole(roleCode: RoleCode): MenuItem[] {
         { code: 'SCR-11', label: 'SPK', path: '/spk' },
         { code: 'SCR-12', label: 'Progres Harian', path: '/progres' },
         { code: 'SCR-13', label: 'Hasil QC', path: '/qc' },
+        riwayatLogin,
       ];
 
     case ROLE.SUPERADMIN:

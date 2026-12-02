@@ -13,6 +13,7 @@ import orderRoutes from './order.routes';
 import produksiRoutes from './produksi.routes';
 import sessionsRoutes from './sessions.routes';
 import usersRoutes from './users.routes';
+import passwordResetRoutes from './password-reset.routes';
 
 const router = Router();
 
@@ -46,11 +47,12 @@ router.get(
   },
 );
 
-// Router modul A (auth, users, sessions, notifications, activity-logs, dst.)
+// Router modul A (auth, users, sessions, notifications, password-reset, activity-logs, dst.)
 router.use(authRoutes);
 router.use(usersRoutes);
 router.use(sessionsRoutes);
 router.use(notificationsRoutes);
+router.use(passwordResetRoutes);
 router.use(activityLogsRoutes);
 
 // Router modul B (buyers, product-types, items, order-levels, orders, dst.)
