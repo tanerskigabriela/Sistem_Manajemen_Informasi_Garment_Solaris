@@ -1,5 +1,5 @@
 import sql from 'mssql';
-import { ORDER_LEVEL } from '../constants';
+import { ORDER_LEVEL, ORDER_STATUS } from '../constants';
 import type { CreateShipmentInput, ListShipmentsQuery, ShipmentHistoryQuery } from '../schemas/shipments.schema';
 import { BaseRepository } from './base.repository';
 
@@ -241,6 +241,10 @@ export class ShipmentRepository extends BaseRepository<ShipmentRow> {
       request.input('buyer_id', sql.UniqueIdentifier, query.buyer_id);
       orderFilter = 'o.buyer_id = @buyer_id';
     }
+    // Sisa kiriman hanya untuk order yang berjalan atau selesai (status dari constants.ts)
+    request.input('st_disetujui', sql.VarChar(20), ORDER_STATUS.DISETUJUI);
+    request.input('st_produksi', sql.VarChar(20), ORDER_STATUS.DALAM_PRODUKSI);
+    request.input('st_selesai', sql.VarChar(20), ORDER_STATUS.SELESAI);
     const result = await request.query(`
       SELECT h.shipment_id AS id, h.delivery_note_no, CONVERT(CHAR(10), h.ship_date, 23) AS ship_date,
              h.shipment_status, h.order_id, h.order_code, h.buyer_name, h.expedition_name,
@@ -268,7 +272,7 @@ export class ShipmentRepository extends BaseRepository<ShipmentRow> {
       JOIN garment.order_detail_sizes z ON z.order_detail_id = d.id
       LEFT JOIN (SELECT order_detail_id, SUM(qty) AS shipped_qty
                  FROM garment.shipment_items GROUP BY order_detail_id) s ON s.order_detail_id = d.id
-      WHERE ${orderFilter} AND o.status IN ('DISETUJUI', 'DALAM_PRODUKSI', 'SELESAI')
+      WHERE ${orderFilter} AND o.status IN (@st_disetujui, @st_produksi, @st_selesai)
       GROUP BY o.id, o.order_code, d.id, i.item_code, d.color
       ORDER BY o.order_code, i.item_code, d.color;`);
     const sets = result.recordsets as unknown as [ShipmentHistoryRow[], RemainingRow[]];

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Select } from '../../components/ui';
+import { Alert, Button, RadioGroup, Select } from '../../components/ui';
 import { formatDate, formatNumber } from '../../lib/format';
 import { parseApiError } from '../../lib/http';
 import { orderApi, type ShipmentHistory } from '../../lib/api/order';
-import { MSG_REQUIRED } from '../../lib/validation';
+import { required, validateForm } from '../../lib/validation';
 import { Card, DataTable, PageHeader, useLoad } from './shared';
 
 // SCR-18 Riwayat Pengiriman (FSD 2.16, mockup Gambar 3.18). PPIC dan Pimpinan.
@@ -36,16 +36,15 @@ export default function ShipmentHistoryPage() {
     setView(v);
     setKey('');
     setKeyError(null);
+    setError(null);
     setResult(null);
   }
 
   // 3. Tampilkan
   async function show() {
-    if (!key) {
-      setKeyError(MSG_REQUIRED);
-      return;
-    }
-    setKeyError(null);
+    const errors = validateForm({ key }, { key: [required()] });
+    setKeyError(errors.key ?? null);
+    if (errors.key) return;
     setError(null);
     setLoading(true);
     try {
@@ -65,24 +64,17 @@ export default function ShipmentHistoryPage() {
       <Card>
         <div className="grid items-start gap-4 md:grid-cols-[1fr_1.6fr_auto]">
           {/* 1. Jenis tampilan */}
-          <fieldset>
-            <legend className="mb-1.5 text-sm font-medium text-ink">
-              Jenis tampilan <span className="text-danger">*</span>
-            </legend>
-            <div className="flex h-10 items-center gap-5 text-sm">
-              {(
-                [
-                  ['ORDER', 'Per Order'],
-                  ['BUYER', 'Per Buyer'],
-                ] as const
-              ).map(([v, label]) => (
-                <label key={v} className="flex items-center gap-1.5">
-                  <input type="radio" name="view" className="accent-brand" checked={view === v} onChange={() => changeView(v)} />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <RadioGroup
+            name="view"
+            label="Jenis tampilan"
+            required
+            value={view}
+            onChange={(v) => changeView(v as View)}
+            options={[
+              { value: 'ORDER', label: 'Per Order' },
+              { value: 'BUYER', label: 'Per Buyer' },
+            ]}
+          />
 
           {/* 2. Kode order / buyer */}
           <Select
@@ -90,7 +82,10 @@ export default function ShipmentHistoryPage() {
             required
             placeholder={orders.loading ? 'Memuat...' : view === 'ORDER' ? 'Pilih kode order' : 'Pilih buyer'}
             value={key}
-            onChange={(e) => setKey(e.target.value)}
+            onChange={(e) => {
+              setKey(e.target.value);
+              setKeyError(null);
+            }}
             options={view === 'ORDER' ? orderOptions : buyerOptions}
             error={keyError ?? undefined}
           />
@@ -127,6 +122,7 @@ export default function ShipmentHistoryPage() {
             ]}
             rows={result.shipments}
             rowKey={(r) => r.id}
+            loading={loading}
             emptyMessage="Belum ada pengiriman."
           />
 
@@ -134,13 +130,17 @@ export default function ShipmentHistoryPage() {
           {result.remaining.length > 0 && (
             <div className="space-y-2">
               {result.remaining.map((o) => (
-                <div key={o.order_id} className="rounded-lg border-l-4 border-info bg-info-soft px-4 py-3 text-sm text-ink">
-                  {o.remaining_qty > 0
-                    ? `Sisa kiriman ${o.order_code}: ${formatNumber(o.remaining_qty)} pcs (${o.styles
-                        .map((s) => `${s.item_code} ${s.color}`)
-                        .join(', ')}).`
-                    : `Order ${o.order_code} sudah terkirim seluruhnya.`}
-                </div>
+                <Alert
+                  key={o.order_id}
+                  variant="info"
+                  message={
+                    o.remaining_qty > 0
+                      ? `Sisa kiriman ${o.order_code}: ${formatNumber(o.remaining_qty)} pcs (${o.styles
+                          .map((st) => `${st.item_code} ${st.color}`)
+                          .join(', ')}).`
+                      : `Order ${o.order_code} sudah terkirim seluruhnya.`
+                  }
+                />
               ))}
             </div>
           )}
