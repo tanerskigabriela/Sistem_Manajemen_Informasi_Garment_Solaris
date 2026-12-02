@@ -28,6 +28,7 @@ import { searchPriceHistory } from "../controllers/price-history.controller";
 import {
   createShipment,
   getDashboard,
+  getDashboardStyles,
   getDeliveryNote,
   getReadyToShip,
   getShipmentHistory,
@@ -41,6 +42,8 @@ import {
   listShipmentsQuery,
   shipmentHistoryQuery,
 } from "../schemas/shipments.schema";
+import { getProductionReport } from "../controllers/reports.controller";
+import { productionReportQuery } from "../schemas/reports.schema";
 import { authenticate } from "../middlewares/authenticate";
 import { authorize } from "../middlewares/authorize";
 import { validate } from "../middlewares/validate";
@@ -240,6 +243,22 @@ router.get(
   authorize(PIMPINAN),
   validate({ query: dashboardQuery }),
   getDashboard,
+);
+router.get(
+  "/dashboard/orders/:id/styles",
+  authenticate,
+  authorize(PIMPINAN),
+  validate({ params: idParams }),
+  getDashboardStyles,
+);
+
+// Rekap produksi harian/mingguan/bulanan (FSD 2.14 AF-2, SCR-15)
+router.get(
+  "/reports/production",
+  authenticate,
+  authorize(PIMPINAN, PPIC),
+  validate({ query: productionReportQuery }),
+  getProductionReport,
 );
 
 export default router;

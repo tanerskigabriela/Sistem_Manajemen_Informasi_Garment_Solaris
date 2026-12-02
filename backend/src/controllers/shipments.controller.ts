@@ -58,6 +58,15 @@ export async function getDeliveryNote(req: Request, res: Response, next: NextFun
   }
 }
 
+// Rincian style per tahap untuk satu order di dashboard (FSD 2.14 langkah 3)
+export async function getDashboardStyles(req: Request, res: Response, next: NextFunction) {
+  try {
+    sendSuccess(res, await dashboard.styles(req.params.id as string));
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function getDashboard(req: Request, res: Response, next: NextFunction) {
   try {
     sendSuccess(res, await dashboard.get(req.query as DashboardQuery));
