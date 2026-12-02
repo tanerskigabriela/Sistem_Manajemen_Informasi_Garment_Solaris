@@ -139,6 +139,23 @@ export class AuthRepository extends BaseRepository<AuthUserRecord> {
     };
   }
 
+  async updatePassword(
+    tx: sql.Transaction,
+    userId: string,
+    passwordHash: string,
+  ): Promise<void> {
+    await new sql.Request(tx)
+      .input('user_id', sql.UniqueIdentifier, userId)
+      .input('password_hash', sql.VarChar(100), passwordHash)
+      .query(`
+        UPDATE app.users
+        SET password_hash = @password_hash,
+            must_change_password = 0,
+            updated_at = SYSDATETIME()
+        WHERE id = @user_id
+      `);
+  }
+
   async endSession(
     tx: sql.Transaction,
     sessionId: string,

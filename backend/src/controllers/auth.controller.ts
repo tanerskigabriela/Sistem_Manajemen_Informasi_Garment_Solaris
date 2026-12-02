@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ERROR_CODE, ERROR_MESSAGE } from '../constants';
-import type { LoginInput } from '../schemas/auth.schema';
+import type { ChangePasswordInput, LoginInput } from '../schemas/auth.schema';
 import { authService } from '../services/auth.service';
 import { AppError } from '../utils/errors';
 import { getRequestMeta } from '../utils/request-meta';
@@ -51,6 +51,35 @@ export async function logout(
     res.clearCookie(TOKEN_COOKIE_NAME, { path: '/' });
 
     sendSuccess(res, null, 'Logout berhasil.');
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function changePassword(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.user) {
+      throw new AppError(
+        401,
+        ERROR_CODE.AUTH_UNAUTHENTICATED,
+        ERROR_MESSAGE[ERROR_CODE.AUTH_UNAUTHENTICATED],
+      );
+    }
+
+    const { current_password, new_password } = req.body as ChangePasswordInput;
+    const meta = getRequestMeta(req);
+    await authService.changePassword(
+      req.user,
+      current_password,
+      new_password,
+      meta,
+    );
+
+    sendSuccess(res, null, 'Password berhasil diubah.');
   } catch (error) {
     next(error);
   }

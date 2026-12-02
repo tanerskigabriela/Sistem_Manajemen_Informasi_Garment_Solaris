@@ -10,6 +10,7 @@ import activityLogsRoutes from './activity-logs.routes';
 import authRoutes from './auth.routes';
 import orderRoutes from './order.routes';
 import produksiRoutes from './produksi.routes';
+import sessionsRoutes from './sessions.routes';
 import usersRoutes from './users.routes';
 
 const router = Router();
@@ -44,9 +45,10 @@ router.get(
   },
 );
 
-// Router modul A (auth, users, activity-logs, dst.)
+// Router modul A (auth, users, sessions, activity-logs, dst.)
 router.use(authRoutes);
 router.use(usersRoutes);
+router.use(sessionsRoutes);
 router.use(activityLogsRoutes);
 
 // Router modul B (buyers, product-types, items, order-levels, orders, dst.)

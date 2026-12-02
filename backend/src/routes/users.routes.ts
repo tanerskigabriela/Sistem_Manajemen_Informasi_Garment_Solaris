@@ -4,6 +4,8 @@ import {
   createUser,
   listAvailableEmployees,
   listUsers,
+  resetUserPassword,
+  unlockUser,
   updateUser,
 } from '../controllers/users.controller';
 import { authenticate } from '../middlewares/authenticate';
@@ -13,6 +15,7 @@ import {
   availableEmployeesQuerySchema,
   createUserSchema,
   listUsersQuerySchema,
+  resetPasswordSchema,
   updateUserSchema,
   userIdParamsSchema,
 } from '../schemas/users.schema';
@@ -49,6 +52,22 @@ router.patch(
   authorize(ROLE.ADMIN),
   validate({ params: userIdParamsSchema, body: updateUserSchema }),
   updateUser,
+);
+
+router.post(
+  '/users/:id/unlock',
+  authenticate,
+  authorize(ROLE.ADMIN),
+  validate({ params: userIdParamsSchema }),
+  unlockUser,
+);
+
+router.post(
+  '/users/:id/reset-password',
+  authenticate,
+  authorize(ROLE.ADMIN),
+  validate({ params: userIdParamsSchema, body: resetPasswordSchema }),
+  resetUserPassword,
 );
 
 export default router;

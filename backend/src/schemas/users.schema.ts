@@ -80,6 +80,13 @@ export const updateUserSchema = z
     },
   );
 
+export const resetPasswordSchema = z.object({
+  new_password: z
+    .string({ required_error: REQUIRED_MSG })
+    .min(8, 'Password sementara minimal 8 karakter.')
+    .max(72, 'Password sementara maksimal 72 karakter.'),
+});
+
 export type UserIdParams = z.infer<typeof userIdParamsSchema>;
 export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
 export type AvailableEmployeesQuery = z.infer<
@@ -87,3 +94,4 @@ export type AvailableEmployeesQuery = z.infer<
 >;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
