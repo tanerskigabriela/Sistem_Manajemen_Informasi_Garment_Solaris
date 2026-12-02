@@ -56,19 +56,30 @@ export default function ShipmentPage() {
 
   const sizes = useMemo(() => sortSizes(ready?.styles.flatMap((s) => s.sizes.map((z) => z.size)) ?? []), [ready]);
 
-  // 4. Centang "Kirim": isi otomatis jumlah = siap kirim per ukuran (masih bisa diubah)
+  // 4. Centang "Kirim": isi otomatis jumlah per ukuran (masih bisa diubah).
+  // Batas per ukuran = ready_qty, dan total per style tidak boleh melebihi style_ready_qty
+  // (barang selesai Packing − terkirim, FSD 2.15 langkah 4). Ukuran diisi berurutan S, M, L, ...
   function toggle(s: Style, on: boolean) {
     setChecked((c) => ({ ...c, [s.order_detail_id]: on }));
     setQty((q) => {
       const next = { ...q };
-      s.sizes.forEach((z) => {
+      let left = s.style_ready_qty;
+      sortSizes(s.sizes.map((z) => z.size)).forEach((size) => {
+        const z = s.sizes.find((x) => x.size === size)!;
         const key = `${s.order_detail_id}|${z.size}`;
-        if (on && z.ready_qty > 0) next[key] = String(z.ready_qty);
-        else delete next[key];
+        const fill = Math.min(z.ready_qty, left);
+        if (on && fill > 0) {
+          next[key] = String(fill);
+          left -= fill;
+        } else delete next[key];
       });
       return next;
     });
   }
+
+  // Total isian per style yang dicentang, untuk peringatan langsung di bawah tabel
+  const styleTotal = (s: Style) => s.sizes.reduce((a, z) => a + Number(qty[`${s.order_detail_id}|${z.size}`] ?? 0), 0);
+  const overStyles = (ready?.styles ?? []).filter((s) => checked[s.order_detail_id] && styleTotal(s) > s.style_ready_qty);
 
   // 5. Simpan & buat surat jalan
   async function save() {
@@ -88,6 +99,13 @@ export default function ShipmentPage() {
         if (v > z.ready_qty) e[key] = `Jumlah kiriman style ${s.item_code} melebihi barang siap kirim (maksimum: ${z.ready_qty}).`;
         if (v > 0) items.push({ order_detail_id: s.order_detail_id, size: z.size, qty: v });
       });
+      // Total per style juga dibatasi (sama dengan pemeriksaan backend, ERR-KRM-02)
+      if (styleTotal(s) > s.style_ready_qty) {
+        s.sizes.forEach((z) => {
+          const key = `${s.order_detail_id}|${z.size}`;
+          e[key] ??= `Jumlah kiriman style ${s.item_code} melebihi barang siap kirim (maksimum: ${s.style_ready_qty}).`;
+        });
+      }
     });
     setErrors(e);
     if (Object.keys(e).length > 0) {
@@ -179,12 +197,20 @@ export default function ShipmentPage() {
             <div className="mt-6 overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead className="bg-brand-soft text-xs font-semibold text-ink">
+                  {/* Baris judul "Ukuran" di atas kolom S/M/L/XL */}
                   <tr>
-                    <th className="px-3 py-2.5 text-left">Kirim</th>
-                    <th className="px-3 py-2.5 text-left">Kode barang</th>
-                    <th className="px-3 py-2.5 text-left">Style</th>
-                    <th className="px-3 py-2.5 text-left">Warna</th>
-                    <th className="px-3 py-2.5 text-left">Siap kirim</th>
+                    <th rowSpan={2} className="px-3 py-2.5 text-left">Kirim</th>
+                    <th rowSpan={2} className="px-3 py-2.5 text-left">Kode barang</th>
+                    <th rowSpan={2} className="px-3 py-2.5 text-left">Style</th>
+                    <th rowSpan={2} className="px-3 py-2.5 text-left">Warna</th>
+                    <th rowSpan={2} className="px-3 py-2.5 text-left">Siap kirim</th>
+                    {sizes.length > 0 && (
+                      <th colSpan={sizes.length} className="border-b border-line px-2 pt-2.5 pb-1 text-center">
+                        Ukuran
+                      </th>
+                    )}
+                  </tr>
+                  <tr>
                     {sizes.map((z) => (
                       <th key={z} className="px-2 py-2.5 text-center">
                         {z}
@@ -235,6 +261,12 @@ export default function ShipmentPage() {
                   })}
                 </tbody>
               </table>
+              {overStyles.map((s) => (
+                <p key={s.order_detail_id} className="mt-2 text-xs text-danger">
+                  Total kiriman style {s.item_code} ({formatNumber(styleTotal(s))}) melebihi barang siap kirim (maksimum:{' '}
+                  {formatNumber(s.style_ready_qty)}).
+                </p>
+              ))}
             </div>
           )}
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert } from '../../components/ui';
 import { parseApiError } from '../../lib/http';
 
@@ -217,4 +218,33 @@ export function sortSizes(sizes: string[]): string[] {
     if (ib >= 0) return 1;
     return a.localeCompare(b, 'id', { numeric: true });
   });
+}
+
+// Validasi kontak buyer (sama dengan backend buyers.schema.ts)
+export const MSG_PHONE = 'Nomor telepon hanya boleh berisi angka, spasi, tanda - dan tanda + di depan (8–20 karakter).';
+export function phoneFormat() {
+  return (value: unknown): string | null => {
+    const text = String(value ?? '').trim();
+    if (!text) return null;
+    if (text.length < 8 || text.length > 20 || !/^\+?[0-9](?:[0-9 -]*[0-9])?$/.test(text)) return MSG_PHONE;
+    return null;
+  };
+}
+export function emailFormat() {
+  return (value: unknown): string | null => {
+    const text = String(value ?? '').trim();
+    if (!text) return null;
+    if (text.length > 100) return 'Maksimal 100 karakter.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return 'Format email tidak valid.';
+    return null;
+  };
+}
+
+// Tautan "← Kembali" di atas halaman kedua (detail/form)
+export function BackLink({ to, label }: { to: string; label: string }) {
+  return (
+    <Link to={to} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-ink-muted hover:text-brand">
+      ← {label}
+    </Link>
+  );
 }

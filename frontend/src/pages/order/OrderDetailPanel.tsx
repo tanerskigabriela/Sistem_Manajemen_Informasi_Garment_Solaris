@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Alert, Badge, Button, Modal, Select, Textarea } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatCurrency, formatDate, formatDateTime, formatNumber, formatPercent, formatStatus } from '../../lib/format';
@@ -161,6 +162,15 @@ export default function OrderDetailPanel({ id, onChanged }: { id: string; onChan
 
       {(o.status === 'DITOLAK' || o.status === 'DITARIK') && (
         <Alert variant="warning" message="Order ini bersifat final dan hanya dapat dilihat." />
+      )}
+
+      {/* Pimpinan: order yang menunggu persetujuan diputuskan di SCR-08 */}
+      {role === 'PIMPINAN' && o.status === 'MENUNGGU_PERSETUJUAN' && (
+        <div className="flex justify-end border-t border-line pt-4">
+          <Link to={`/persetujuan/order/${id}`} className="rounded-lg border border-transparent bg-brand px-6 py-2 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover">
+            Beri Keputusan
+          </Link>
+        </div>
       )}
 
       {/* 6. Batalkan Order (Pimpinan) */}

@@ -363,6 +363,7 @@ export const orderApi = {
   priceHistory: (q: string) => get<PriceHistoryRow[]>('/price-history', { q }),
 
   buyers: (params: { page?: number; q?: string; per_page?: number }) => getPaged<Buyer>('/buyers', clean(params)),
+  buyer: (id: string) => get<Buyer>(`/buyers/${id}`),
   createBuyer: (body: BuyerInput) => post<Buyer>('/buyers', body),
   updateBuyer: async (id: string, body: Partial<BuyerInput>) => {
     const res = await http.patch<ApiSuccessResponse<Buyer>>(`/buyers/${id}`, body);

@@ -11,10 +11,15 @@ import LoginPage from './pages/admin/LoginPage';
 import NotificationsPage from './pages/admin/NotificationsPage';
 import SessionsPage from './pages/admin/SessionsPage';
 import UsersPage from './pages/admin/UsersPage';
+import ApprovalDetailPage from './pages/order/ApprovalDetailPage';
+import BuyerFormPage from './pages/order/BuyerFormPage';
 import BuyerPage from './pages/order/BuyerPage';
+import DashboardOrderPage from './pages/order/DashboardOrderPage';
 import DashboardPage from './pages/order/DashboardPage';
 import DeliveryNotePage from './pages/order/DeliveryNotePage';
-import OrderDetailPage from './pages/order/OrderDetailPage';
+import OrderDetailPage, {
+  OrderLinkRedirect,
+} from './pages/order/OrderDetailPage';
 import OrderListPage from './pages/order/OrderListPage';
 import OrderNewPage from './pages/order/OrderNewPage';
 import PriceHistoryPage from './pages/order/PriceHistoryPage';
@@ -65,6 +70,8 @@ export default function App() {
 
               <Route element={<ProtectedRoute allowedRoles={['MARKETING']} />}>
                 <Route path="/order/baru" element={<OrderNewPage />} />
+                <Route path="/buyer/baru" element={<BuyerFormPage />} />
+                <Route path="/buyer/:id/ubah" element={<BuyerFormPage />} />
               </Route>
 
               <Route
@@ -76,11 +83,18 @@ export default function App() {
               >
                 <Route path="/order" element={<OrderListPage />} />
                 <Route path="/order/:id" element={<OrderDetailPage />} />
+                {/* Tautan notifikasi dari DB memakai /orders/{id} */}
+                <Route path="/orders/:id" element={<OrderLinkRedirect />} />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={['PIMPINAN']} />}>
                 <Route path="/persetujuan" element={<PersetujuanPage />} />
+                <Route
+                  path="/persetujuan/order/:id"
+                  element={<ApprovalDetailPage />}
+                />
                 <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/dashboard/:id" element={<DashboardOrderPage />} />
               </Route>
 
               <Route
