@@ -1,10 +1,15 @@
+-- Jalankan dalam SQLCMD Mode (di SSMS: Query -> SQLCMD Mode), lalu isi nilai:
+--   :setvar RSI_DB_PASSWORD  "ganti-dengan-password-kuat"
+--   :setvar SMBD_DB_PASSWORD "ganti-dengan-password-kuat"
+-- Atau lewat CLI:
+--   sqlcmd -v RSI_DB_PASSWORD="..." SMBD_DB_PASSWORD="..." -i db/10-security.sql
 USE master;
 GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'app_rsi')
-    CREATE LOGIN app_rsi WITH PASSWORD = N'Rsi#Solaris2026!', CHECK_POLICY = ON, DEFAULT_DATABASE = solaris_db;
+    CREATE LOGIN app_rsi WITH PASSWORD = N'$(RSI_DB_PASSWORD)', CHECK_POLICY = ON, DEFAULT_DATABASE = solaris_db;
 IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'app_smbd')
-    CREATE LOGIN app_smbd WITH PASSWORD = N'Smbd#Solaris2026!', CHECK_POLICY = ON, DEFAULT_DATABASE = solaris_db;
+    CREATE LOGIN app_smbd WITH PASSWORD = N'$(SMBD_DB_PASSWORD)', CHECK_POLICY = ON, DEFAULT_DATABASE = solaris_db;
 GO
 
 USE solaris_db;

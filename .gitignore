@@ -1,6 +1,9 @@
-node_modules/
 .env
-uploads/
+.env.*
+!.env.example
+node_modules/
 dist/
+uploads/
 .vite/
 .DS_Store
+*.log
