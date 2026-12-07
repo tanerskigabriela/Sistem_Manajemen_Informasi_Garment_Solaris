@@ -72,12 +72,12 @@ export interface ToggleProps {
 }
 
 const BASE_CONTROL_CLASS =
-  'w-full rounded-lg border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-subtle transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-zebra disabled:text-ink-muted';
+  'w-full rounded-none border bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-ink-subtle transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-strip disabled:text-ink-muted';
 
 function controlBorderClass(hasError: boolean): string {
   return hasError
-    ? 'border-danger bg-danger-soft/20 focus:border-danger focus:ring-danger/25'
-    : 'border-line focus:border-brand focus:ring-solar-amber/30';
+    ? 'border-danger bg-danger-soft/20 focus:border-danger focus:ring-danger/20'
+    : 'border-line focus:border-brand focus:ring-brand/20';
 }
 
 export function Input({

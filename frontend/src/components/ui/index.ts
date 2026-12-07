@@ -1,11 +1,12 @@
 export { Alert, type AlertProps, type AlertVariant } from './Alert';
-export { Badge, type BadgeProps } from './Badge';
+export { Badge, StatusBadge, type BadgeProps } from './Badge';
 export {
   Button,
   type ButtonProps,
   type ButtonSize,
   type ButtonVariant,
 } from './Button';
+export { Card, type CardProps } from './Card';
 export {
   Checkbox,
   Input,
@@ -23,4 +24,5 @@ export {
   type ToggleProps,
 } from './Input';
 export { Modal, type ModalProps, type ModalSize } from './Modal';
-export { Table, type TableColumn, type TableProps } from './Table';
+export { PageHeader, type PageHeaderProps } from './PageHeader';
+export { DataTable, Table, type TableColumn, type TableProps } from './Table';

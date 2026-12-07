@@ -18,23 +18,23 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-brand text-white hover:bg-brand-hover border border-transparent shadow-xs',
+    'bg-brand text-white hover:bg-brand-hover border border-transparent',
   secondary:
-    'bg-surface text-ink border border-brand hover:bg-amber-tint',
+    'bg-surface text-ink border border-line-strong hover:bg-strip',
   danger:
-    'bg-danger text-white hover:bg-danger-hover border border-transparent shadow-xs',
+    'bg-surface text-danger border border-danger/35 hover:bg-danger-soft',
   success:
-    'bg-success text-white hover:bg-success-hover border border-transparent shadow-xs',
+    'bg-brand text-white hover:bg-brand-hover border border-transparent',
   soft:
-    'bg-zebra text-ink border border-line hover:bg-pale-gold',
+    'bg-strip text-ink border border-line hover:bg-line/60',
   ghost:
-    'bg-transparent text-ink-muted hover:bg-zebra hover:text-ink border border-transparent',
+    'bg-transparent text-ink-muted hover:bg-strip hover:text-ink border border-transparent',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'px-3 py-1.5 text-xs rounded-lg',
-  md: 'px-4 py-2 text-sm rounded-lg',
-  lg: 'px-5 py-2.5 text-sm rounded-xl',
+  sm: 'px-3 py-1.5 text-xs rounded-[3px]',
+  md: 'px-4 py-2 text-[13px] rounded-[3px]',
+  lg: 'px-5 py-2.5 text-sm rounded-[3px]',
 };
 
 export function Button({
@@ -53,7 +53,7 @@ export function Button({
       disabled={disabled || loading}
       className={[
         'inline-flex items-center justify-center gap-2 font-semibold transition-colors cursor-pointer',
-        'focus:outline-none focus:ring-2 focus:ring-solar-amber/40',
+        'focus:outline-none focus:ring-2 focus:ring-brand/30',
         'disabled:cursor-not-allowed disabled:opacity-60',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],

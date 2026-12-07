@@ -46,7 +46,7 @@ export function Modal({
       onClick={onClose}
     >
       <div
-        className={`w-full ${SIZE_CLASSES[size]} rounded-2xl border border-line bg-surface shadow-xl`}
+        className={`w-full ${SIZE_CLASSES[size]} rounded-none border border-line bg-surface shadow-xl`}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
@@ -71,7 +71,7 @@ export function Modal({
         <div className="max-h-[70vh] overflow-y-auto px-6 py-5">{children}</div>
 
         {footer && (
-          <div className="flex items-center justify-end gap-2.5 rounded-b-2xl border-t border-line bg-amber-tint/40 px-6 py-3.5">
+          <div className="flex items-center justify-end gap-2.5 border-t border-line bg-strip px-6 py-3.5">
             {footer}
           </div>
         )}

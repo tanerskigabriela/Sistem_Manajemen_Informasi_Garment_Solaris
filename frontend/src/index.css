@@ -1,52 +1,59 @@
 @import "tailwindcss";
 
 @theme {
-    /* Tipografi — FSD Gambar 3.0 (Solaris Eternal Apparels Design System) */
-  --font-display: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  /* Tipografi — KONTRAK v2 Revisi 7 (Bagian 15.6) */
+  --font-display: "DM Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Warna Dasar Permukaan & Teks — Solar Amber */
-  --color-canvas: #faf8f3;        /* Soft Ivory (latar) */
-  --color-surface: #fffcf7;       /* Surface (kartu) */
-  --color-surface-muted: #f5f0e6; /* Baris Zebra / soft surface */
-  --color-zebra: #f5f0e6;         /* Baris Zebra tabel */
-  --color-amber-tint: #fbf4e5;    /* Amber Tint (header & banner) */
-  --color-pale-gold: #f8e8c5;     /* Pale Gold (header tabel, menu aktif) */
-  --color-ink: #172b3a;           /* Midnight Blue / Ink (teks utama) */
-  --color-ink-muted: #5e646b;     /* Muted (teks sekunder) */
-  --color-ink-subtle: #7a8189;    /* Placeholder / hint */
-  --color-line: #e1d8c9;          /* Border */
-  --color-line-strong: #cfc2ad;   /* Border input/hover */
+  /* Warna Dasar Permukaan & Teks — Arang + Putih + Hijau Sage + Emas */
+  --color-charcoal: #232624;
+  --color-canvas: #ffffff;
+  --color-surface: #ffffff;
+  --color-strip: #f4f5f4;
+  --color-surface-muted: #f4f5f4;
+  --color-zebra: #f9faf9;
+  --color-line: #e3e5e3;
+  --color-line-table: #eceeec;
+  --color-line-strong: #cdd2ce;
+  --color-ink: #232624;
+  --color-ink-muted: #646966;
+  --color-ink-subtle: #8b918d;
 
-  /* Warna Utama Brand Solaris */
-  --color-brand: #945000;         /* Primary (tombol) */
-  --color-brand-hover: #7a4200;   /* Primary hover */
-  --color-brand-soft: #fbf4e5;    /* Amber Tint */
-  --color-brand-ink: #945000;     /* Primary text */
-  --color-solar-amber: #e59a18;   /* Solar Amber accent */
+  /* Warna Utama & Aksen */
+  --color-brand: #4f7a63;          /* Hijau sage: tombol utama, tautan, tab aktif */
+  --color-brand-hover: #3b5e4c;
+  --color-brand-soft: #eef4f0;
+  --color-brand-ink: #4f7a63;
+  --color-gold: #f4b63f;           /* Emas: menu aktif, badge angka, avatar inisial */
+  --color-solar-amber: #f4b63f;
 
-  /* Warna Sidebar Hangat — FSD Gambar 3.0 */
-  --color-sidebar: #f7f3ea;       /* Sidebar latar */
-  --color-sidebar-hover: #efe7d6; /* Sidebar hover */
-  --color-sidebar-active: #f8e8c5;/* Pale Gold (menu aktif) */
-  --color-sidebar-ink: #172b3a;   /* Teks menu */
-  --color-sidebar-muted: #5e646b; /* Label seksi MENU */
+  /* Catatan / Info (latar krem lembut, teks cokelat tua) */
+  --color-note-bg: #fcf3e0;
+  --color-note-ink: #7a4e00;
+  --color-amber-tint: #fcf3e0;
+  --color-pale-gold: #f4f5f4;
 
-  /* Warna Semantik Status — FSD Gambar 3.0 */
-  --color-success: #2e7d32;
-  --color-success-hover: #246628;
-  --color-success-soft: #dff0d8;
-  --color-warning: #8a5200;
-  --color-warning-soft: #ffe9b0;
-  --color-danger: #c0392b;
-  --color-danger-hover: #a22e22;
-  --color-danger-soft: #fbe0dc;
-  --color-info: #1f5fa8;
-  --color-info-soft: #dcebfa;
-  --color-neutral-ink: #475569;
-  --color-neutral-soft: #e2e8f0;
-  --color-annotation: #d6246e;
+  /* Header & Sidebar Arang */
+  --color-sidebar: #232624;
+  --color-sidebar-hover: #2f3330;
+  --color-sidebar-active: #f4b63f;
+  --color-sidebar-ink: #d9ddda;
+  --color-sidebar-muted: #9da39f;
+
+  /* Warna Semantik Status */
+  --color-success: #1e6b42;
+  --color-success-hover: #175434;
+  --color-success-soft: #e7f4ec;
+  --color-warning: #7a4e00;
+  --color-warning-soft: #fcf3e0;
+  --color-danger: #b42318;
+  --color-danger-hover: #911b12;
+  --color-danger-soft: #fdecec;
+  --color-info: #1d4ed8;
+  --color-info-soft: #e8f1fc;
+  --color-neutral-ink: #525754;
+  --color-neutral-soft: #f1f2f1;
 }
 
 @layer base {
@@ -59,25 +66,14 @@
   }
 
   h1,
-  h2 {
+  h2,
+  h3 {
     font-family: var(--font-display);
     color: var(--color-ink);
   }
 }
 
-/* Orbs dekoratif lembut untuk layar autentikasi (SCR-01, SCR-19, SCR-20) */
-.solaris-orb {
-  background: radial-gradient(
-    circle at 30% 30%,
-    #fff7e2 0%,
-    #f6dda8 55%,
-    #ecc678 100%
-  );
-  border-radius: 9999px;
-  pointer-events: none;
-}
-
-/* Cetak Surat Jalan (SCR-17) */
+/* Cetak Surat Jalan (SCR-17) & Konfirmasi Order (SCR-27) */
 @media print {
   .no-print {
     display: none !important;
