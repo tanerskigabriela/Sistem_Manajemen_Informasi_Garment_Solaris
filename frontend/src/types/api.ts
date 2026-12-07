@@ -35,6 +35,7 @@ export interface ApiErrorResponse {
 
 export interface MenuItem {
   code: string;
+  group?: string;
   label: string;
   path: string;
 }

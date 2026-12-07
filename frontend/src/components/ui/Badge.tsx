@@ -17,7 +17,7 @@ export interface BadgeProps {
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
   neutral: 'bg-neutral-soft text-neutral-ink border-transparent',
-  brand: 'bg-pale-gold text-brand-ink border-solar-amber/30',
+  brand: 'bg-note-bg text-note-ink border-transparent',
   info: 'bg-info-soft text-info border-transparent',
   success: 'bg-success-soft text-success border-transparent',
   warning: 'bg-warning-soft text-warning border-transparent',
@@ -36,7 +36,7 @@ export function Badge({
   return (
     <span
       className={[
-        'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap',
+        'inline-flex items-center rounded-none border px-2 py-0.5 text-[11.5px] font-semibold whitespace-nowrap',
         TONE_CLASSES[resolvedTone],
         className,
       ].join(' ')}
@@ -45,3 +45,5 @@ export function Badge({
     </span>
   );
 }
+
+export const StatusBadge = Badge;

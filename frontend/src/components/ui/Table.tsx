@@ -56,17 +56,17 @@ export function Table<T>({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-surface">
+    <div className="overflow-hidden rounded-none border border-line bg-surface">
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-line text-sm">
-          <thead className="bg-pale-gold">
+        <table className="min-w-full divide-y divide-line-table text-[13px]">
+          <thead className="bg-strip">
             <tr>
               {columns.map((col) => (
                 <th
                   key={col.key}
                   scope="col"
                   className={[
-                    'px-4 py-3 text-[13px] font-bold text-ink whitespace-nowrap',
+                    'px-4 py-3 text-[12px] font-semibold text-ink-muted whitespace-nowrap',
                     ALIGN_CLASSES[col.align ?? 'left'],
                     col.className ?? '',
                   ].join(' ')}
@@ -77,7 +77,7 @@ export function Table<T>({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-line-table">
             {loading ? (
               <tr>
                 <td
@@ -112,10 +112,8 @@ export function Table<T>({
                       'transition-colors',
                       onRowClick ? 'cursor-pointer' : '',
                       isSelected
-                        ? 'bg-pale-gold/80 font-semibold shadow-[inset_4px_0_0_0_var(--color-brand)]'
-                        : index % 2 === 1
-                          ? 'bg-zebra hover:bg-pale-gold/40'
-                          : 'bg-surface hover:bg-pale-gold/40',
+                        ? 'bg-note-bg/60 font-semibold shadow-[inset_3px_0_0_0_var(--color-brand)]'
+                        : 'bg-surface hover:bg-zebra',
                     ].join(' ')}
                   >
                     {columns.map((col) => {
@@ -147,35 +145,35 @@ export function Table<T>({
       </div>
 
       {meta && onPageChange && (
-        <div className="flex flex-col items-center justify-between gap-2 border-t border-line bg-amber-tint/50 px-4 py-3 text-xs text-ink-muted sm:flex-row">
-          <p>
-            Halaman{' '}
-            <span className="font-semibold text-ink">{meta.current_page}</span>{' '}
-            dari{' '}
-            <span className="font-semibold text-ink">{meta.last_page}</span>{' '}
-            (Total <span className="font-semibold text-ink">{meta.total}</span>{' '}
-            data)
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
+        <div className="flex items-center justify-between gap-2 border-t border-line-table bg-surface px-4 py-2.5 text-[12px] text-ink-muted">
+          <p>Menampilkan {meta.total} data</p>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
               disabled={loading || meta.current_page <= 1}
               onClick={() => onPageChange(meta.current_page - 1)}
+              aria-label="Halaman sebelumnya"
+              className="flex h-7 w-7 cursor-pointer items-center justify-center border border-line bg-surface text-ink hover:bg-strip disabled:cursor-not-allowed disabled:opacity-45"
             >
-              Sebelumnya
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
+              ‹
+            </button>
+            <span className="flex h-7 min-w-7 items-center justify-center border border-ink bg-surface px-2 text-xs font-semibold text-ink">
+              {meta.current_page}
+            </span>
+            <button
+              type="button"
               disabled={loading || meta.current_page >= meta.last_page}
               onClick={() => onPageChange(meta.current_page + 1)}
+              aria-label="Halaman berikutnya"
+              className="flex h-7 w-7 cursor-pointer items-center justify-center border border-line bg-surface text-ink hover:bg-strip disabled:cursor-not-allowed disabled:opacity-45"
             >
-              Berikutnya
-            </Button>
+              ›
+            </button>
           </div>
         </div>
       )}
     </div>
   );
 }
+
+export const DataTable = Table;
