@@ -20,6 +20,7 @@ import DeliveryNotePage from './pages/order/DeliveryNotePage';
 import OrderDetailPage, {
   OrderLinkRedirect,
 } from './pages/order/OrderDetailPage';
+import OrderConfirmationPage from './pages/order/OrderConfirmationPage';
 import OrderListPage from './pages/order/OrderListPage';
 import OrderNewPage from './pages/order/OrderNewPage';
 import PriceHistoryPage from './pages/order/PriceHistoryPage';
@@ -66,6 +67,10 @@ export default function App() {
               >
                 <Route path="/buyer" element={<BuyerPage />} />
                 <Route path="/riwayat-harga" element={<PriceHistoryPage />} />
+                <Route
+                  path="/order/:id/konfirmasi"
+                  element={<OrderConfirmationPage />}
+                />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={['MARKETING']} />}>
