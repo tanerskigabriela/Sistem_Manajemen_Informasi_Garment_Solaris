@@ -89,7 +89,10 @@ export function BerandaPimpinan() {
 
   const active = (dash.data?.orders ?? []).filter((o) => ['DISETUJUI', 'DALAM_PRODUKSI'].includes(o.status));
   const offTarget = active.filter((o) => o.is_at_risk || o.is_over_reject);
-  const limit = new Date(`${today()}T00:00:00`).getTime() + 30 * DAY;
+  const start = new Date(`${today()}T00:00:00`).getTime();
+  const limit = start + 30 * DAY;
+  // Order aktif yang sudah lewat deadline tetap ditampilkan (paling atas) dan diberi tanda merah
+  const isOverdue = (deadline: string) => new Date(`${deadline}T00:00:00`).getTime() < start;
   const soon = active
     .filter((o) => new Date(`${o.deadline}T00:00:00`).getTime() <= limit)
     .sort((a, b) => a.deadline.localeCompare(b.deadline));
@@ -191,7 +194,16 @@ export function BerandaPimpinan() {
                     </Link>
                   }
                   sub={o.buyer_name}
-                  right={`${formatDate(o.deadline)} · ${formatPercent(o.completion_pct)} selesai`}
+                  right={
+                    isOverdue(o.deadline) ? (
+                      <span>
+                        <span className="font-semibold text-danger">Lewat deadline {formatDate(o.deadline)}</span> ·{' '}
+                        {formatPercent(o.completion_pct)} selesai
+                      </span>
+                    ) : (
+                      `${formatDate(o.deadline)} · ${formatPercent(o.completion_pct)} selesai`
+                    )
+                  }
                 />
               ))}
             </ul>
@@ -212,6 +224,9 @@ export function BerandaMarketing() {
   const rejected = useLoad(() => orderApi.orders({ status: 'DITOLAK', per_page: 5 }), []);
   const production = useLoad(() => orderApi.orders({ status: 'DALAM_PRODUKSI', per_page: 5 }), []);
 
+  // Diurutkan dari waktu order dicatat (created_at), karena daftar order belum membawa waktu keputusan.
+  // Kalau nanti perlu urut berdasarkan waktu keputusan, backend perlu menambah kolom decided_at
+  // (waktu riwayat status DISETUJUI/DITOLAK terakhir) di GET /orders.
   const decided = [...(approved.data?.rows ?? []), ...(rejected.data?.rows ?? [])]
     .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
     .slice(0, 5);

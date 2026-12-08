@@ -113,7 +113,8 @@ export class OrderService extends BaseService {
     ]);
     if (!info) throw notFound();
 
-    const styles = details.map((d) => {
+    const styles = details
+      .map((d) => {
       const rows = sizes
         .filter((z) => z.order_detail_id === d.id)
         .map((z) => ({ size: z.size, qty: z.qty - z.cancelled_qty }))
@@ -131,7 +132,13 @@ export class OrderService extends BaseService {
         discount_pct: Number(d.discount_pct),
         subtotal: Math.round(subtotal * 100) / 100,
       };
-    });
+      })
+      // Style yang seluruh qty-nya sudah dibatalkan tidak ikut di dokumen
+      .filter((s) => s.qty > 0);
+
+    // Total dihitung dari baris yang tampil, supaya selalu sama dengan jumlah subtotal di dokumen
+    const totalValue =
+      Math.round(styles.reduce((sum, s) => sum + s.subtotal, 0) * 100) / 100;
 
     const approval = history.find((h) => h.status === ORDER_STATUS.DISETUJUI);
 
@@ -169,7 +176,7 @@ export class OrderService extends BaseService {
       whatsapp_number: toWhatsAppNumber(info.phone, info.country_code),
       styles,
       total_qty: styles.reduce((sum, s) => sum + s.qty, 0),
-      total_value: Number(header.total_value),
+      total_value: totalValue,
       created_by_name: header.handled_by_name,
       created_at: header.created_at,
       approved_by_name: approval?.changed_by_name ?? null,
@@ -178,10 +185,18 @@ export class OrderService extends BaseService {
   }
 }
 
-// KONTRAK 15.7 aturan nomor 1-2: buang selain angka, 0 di depan -> 62 untuk buyer Indonesia,
-// panjang harus 8-15 angka. null = nomor tidak valid (tombol WhatsApp dinonaktifkan).
+// KONTRAK 15.7 aturan nomor 1-2: buang selain angka, lalu ubah ke format internasional.
+// null = nomor tidak valid (tombol WhatsApp dinonaktifkan).
+// - Buyer Indonesia: 0812... -> 62812..., dan 620812... (dari +62 0812...) -> 62812...
+// - Buyer luar negeri: nomor wajib sudah berkode negara, jadi yang diawali 0 ditolak.
+// - Panjang akhir harus 8-15 angka.
 export function toWhatsAppNumber(phone: string | null, countryCode: string | null): string | null {
   let digits = (phone ?? "").replace(/\D/g, "");
-  if (countryCode === "ID" && digits.startsWith("0")) digits = `62${digits.slice(1)}`;
+  if (countryCode === "ID") {
+    if (digits.startsWith("620")) digits = `62${digits.slice(3)}`;
+    else if (digits.startsWith("0")) digits = `62${digits.slice(1)}`;
+  } else if (digits.startsWith("0")) {
+    return null;
+  }
   return digits.length >= 8 && digits.length <= 15 ? digits : null;
 }
