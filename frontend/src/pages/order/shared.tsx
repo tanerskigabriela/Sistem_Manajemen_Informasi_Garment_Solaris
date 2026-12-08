@@ -7,14 +7,14 @@ import { parseApiError } from '../../lib/http';
 // Warna memakai token tema milik A (brand, surface, line, ...), jadi ikut berubah
 // otomatis saat A menyesuaikan tema dengan design system FSD Gambar 3.0.
 
-// Judul layar + subjudul "SCR-xx · keterangan" seperti mockup FSD
+// Judul layar + subjudul. KONTRAK 15.6 (revisi 6-7): kode layar (SCR-xx) tidak ditampilkan.
+// Prop `code` tetap ada supaya pemanggil lama tidak perlu diubah, tetapi tidak dirender.
 export function PageHeader({
-  code,
   title,
   subtitle,
   actions,
 }: {
-  code: string;
+  code?: string;
   title: string;
   subtitle?: string;
   actions?: ReactNode;
@@ -22,22 +22,24 @@ export function PageHeader({
   return (
     <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="text-3xl font-bold text-ink">{title}</h1>
-        <p className="mt-1 text-xs text-ink-muted">
-          {code}
-          {subtitle ? ` · ${subtitle}` : ''}
-        </p>
+        <h1 className="text-[22px] font-bold tracking-tight text-ink">{title}</h1>
+        {subtitle && <p className="mt-0.5 text-[13px] text-ink-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }
 
+// Kotak bersudut tajam dengan strip judul abu muda (KONTRAK 15.6)
 export function Card({ title, children, className = '' }: { title?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-line bg-surface p-5 ${className}`}>
-      {title && <h2 className="mb-4 text-xl font-semibold text-ink">{title}</h2>}
-      {children}
+    <section className={`border border-line bg-surface ${className}`}>
+      {title && (
+        <div className="border-b border-line bg-strip px-4 py-2.5">
+          <h2 className="text-[13.5px] font-bold text-ink">{title}</h2>
+        </div>
+      )}
+      <div className="p-5">{children}</div>
     </section>
   );
 }
@@ -81,7 +83,7 @@ export function DataTable<T>({
   return (
     <div className="overflow-x-auto">
       <table className="min-w-full text-sm">
-        <thead className="bg-brand-soft">
+        <thead className="bg-strip">
           <tr>
             {columns.map((c) => (
               <th key={c.key} className={`whitespace-nowrap px-3 py-2.5 text-xs font-semibold text-ink ${align(c.align)}`}>
@@ -136,7 +138,7 @@ export function DataTable<T>({
   );
 }
 
-// Tombol tab berbentuk pil (SCR-08)
+// Tab (SCR-08). Tab aktif: teks tebal dengan garis bawah hijau sage (KONTRAK 15.6)
 export function PillTabs<K extends string>({
   tabs,
   value,
@@ -147,14 +149,16 @@ export function PillTabs<K extends string>({
   onChange: (key: K) => void;
 }) {
   return (
-    <div className="mb-4 flex gap-2">
+    <div className="mb-4 flex gap-6 border-b border-line" role="tablist">
       {tabs.map((t) => (
         <button
           key={t.key}
           type="button"
+          role="tab"
+          aria-selected={value === t.key}
           onClick={() => onChange(t.key)}
-          className={`rounded-lg border px-8 py-2 text-sm font-semibold ${
-            value === t.key ? 'border-transparent bg-brand-soft text-ink' : 'border-line-strong bg-surface text-ink'
+          className={`-mb-px border-b-2 px-1 py-2 text-sm ${
+            value === t.key ? 'border-brand font-bold text-ink' : 'border-transparent font-semibold text-ink-muted hover:text-ink'
           }`}
         >
           {t.label}
@@ -170,7 +174,7 @@ export function SuccessButton({ children, ...props }: ButtonHTMLAttributes<HTMLB
     <button
       type="button"
       {...props}
-      className="inline-flex items-center justify-center rounded-lg bg-success px-8 py-2 text-sm font-semibold text-surface hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+      className="inline-flex items-center justify-center rounded-[3px] bg-success px-8 py-2 text-sm font-semibold text-surface hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
     >
       {children}
     </button>

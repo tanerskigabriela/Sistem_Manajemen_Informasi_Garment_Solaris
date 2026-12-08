@@ -22,6 +22,7 @@ import {
 import {
   createOrder,
   getOrder,
+  getOrderConfirmation,
   listOrders,
 } from "../controllers/orders.controller";
 import { searchPriceHistory } from "../controllers/price-history.controller";
@@ -154,6 +155,15 @@ router.get(
   authorize(MARKETING, PIMPINAN, PPIC, SPV, QC),
   validate({ params: idParams }),
   getOrder,
+);
+
+// Konfirmasi Order untuk dikirim ke WhatsApp buyer (KONTRAK 14.5, 15.7, SCR-27)
+router.get(
+  "/orders/:id/confirmation",
+  authenticate,
+  authorize(MARKETING, PIMPINAN),
+  validate({ params: idParams }),
+  getOrderConfirmation,
 );
 
 // Status order (FSD 2.6, 2.7, 2.25)

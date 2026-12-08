@@ -19,6 +19,7 @@ import {
 } from '../../lib/api/admin';
 import { formatDateTime, formatRole } from '../../lib/format';
 import { parseApiError } from '../../lib/http';
+import { BerandaMarketing, BerandaPimpinan } from '../order/BerandaOrder';
 
 function getGreeting(): string {
   const hour = new Date().getHours();
@@ -39,7 +40,9 @@ function formatTodayIndo(): string {
 
 function AdminBeranda() {
   const navigate = useNavigate();
-  const [resetRequests, setResetRequests] = useState<PasswordResetRequestRecord[]>([]);
+  const [resetRequests, setResetRequests] = useState<
+    PasswordResetRequestRecord[]
+  >([]);
   const [lockedUsers, setLockedUsers] = useState<UserRecord[]>([]);
   const [failedLogins, setFailedLogins] = useState<ActivityLogRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -236,6 +239,9 @@ export default function BerandaPage() {
       </div>
     );
   }
+
+  if (user.role_code === 'PIMPINAN') return <BerandaPimpinan />;
+  if (user.role_code === 'MARKETING') return <BerandaMarketing />;
 
   const quickMenus = (user.menus ?? []).filter((m) => m.path !== '/beranda');
 
