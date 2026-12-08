@@ -1,5 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { Alert, Button, Input } from '../../components/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  Input,
+  PageHeader,
+} from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { changePassword } from '../../lib/api/admin';
 import { parseApiError, toFieldErrorMap } from '../../lib/http';
@@ -10,9 +16,6 @@ import {
   validateForm,
 } from '../../lib/validation';
 
-/**
- * SCR-20: Ganti Password (untuk seluruh peran yang login).
- */
 export default function ChangePasswordPage() {
   const { user, refreshMe } = useAuth();
 
@@ -88,16 +91,11 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="font-display text-[28px] font-semibold leading-tight text-ink sm:text-[32px]">
-          Ganti Password
-        </h1>
-        <p className="mt-1 text-[13px] font-medium text-ink-muted">
-          SCR-20 · Perbarui password akun Anda secara berkala untuk menjaga
-          keamanan akses
-        </p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title="Ganti Password"
+        subtitle="Dibuka dari menu profil di kanan atas"
+      />
 
       {user?.must_change_password && (
         <Alert
@@ -114,20 +112,15 @@ export default function ChangePasswordPage() {
         />
       )}
 
-      <section className="max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-6">
-        <h2 className="font-display text-[20px] font-semibold text-ink">
-          Formulir Perubahan Password
-        </h2>
-        <p className="mt-1 text-xs text-ink-muted">
-          Akun aktif:{' '}
-          <span className="font-semibold text-ink">{user?.full_name}</span> (
-          <span className="font-mono">{user?.username}</span>)
-        </p>
-
+      <Card
+        title="Ganti password"
+        className="max-w-md"
+        bodyClassName="p-5"
+      >
         <form
           onSubmit={(e) => void handleSubmit(e)}
           noValidate
-          className="mt-5 space-y-4"
+          className="space-y-4"
         >
           {apiError && <Alert variant="danger" message={apiError} />}
 
@@ -136,7 +129,7 @@ export default function ChangePasswordPage() {
             type="password"
             required
             autoComplete="current-password"
-            placeholder="Masukkan password saat ini"
+            placeholder="••••••••"
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
             error={fieldErrors.current_password}
@@ -149,7 +142,7 @@ export default function ChangePasswordPage() {
             maxLength={72}
             autoComplete="new-password"
             placeholder="Minimal 8 karakter"
-            hint="Minimal 8 karakter dan berbeda dari password lama."
+            hint="Minimal 8 karakter, berisi huruf dan angka"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             error={fieldErrors.new_password}
@@ -167,13 +160,13 @@ export default function ChangePasswordPage() {
             error={fieldErrors.confirm_password}
           />
 
-          <div className="flex justify-end pt-2">
+          <div className="border-t border-line pt-4 text-right">
             <Button type="submit" loading={submitting}>
-              Simpan Password Baru
+              Simpan Password
             </Button>
           </div>
         </form>
-      </section>
+      </Card>
     </div>
   );
 }

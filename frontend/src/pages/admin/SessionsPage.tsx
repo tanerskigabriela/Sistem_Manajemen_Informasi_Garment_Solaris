@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   Alert,
-  Badge,
   Button,
+  DataTable,
   Input,
   Modal,
+  PageHeader,
   Select,
-  Table,
+  StatusBadge,
   type SelectOption,
   type TableColumn,
 } from '../../components/ui';
@@ -30,9 +31,6 @@ const FILTER_ROLE_OPTIONS: SelectOption[] = [
   { value: 'SUPERADMIN', label: 'Super Admin' },
 ];
 
-/**
- * SCR-22: Sesi Aktif (khusus ADMIN).
- */
 export default function SessionsPage() {
   const [sessions, setSessions] = useState<ActiveSessionRecord[]>([]);
   const [meta, setMeta] = useState<PaginationMeta | undefined>(undefined);
@@ -44,7 +42,6 @@ export default function SessionsPage() {
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Modal konfirmasi akhiri sesi
   const [terminateTarget, setTerminateTarget] =
     useState<ActiveSessionRecord | null>(null);
   const [terminateError, setTerminateError] = useState<string | null>(null);
@@ -110,9 +107,9 @@ export default function SessionsPage() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-ink">{row.full_name}</span>
-            {row.is_current && <Badge status="AKTIF">Sesi Anda</Badge>}
+            {row.is_current && <StatusBadge status="AKTIF">Sesi Anda</StatusBadge>}
           </div>
-          <p className="font-mono text-xs text-ink-muted">@{row.username}</p>
+          <p className="text-[12px] text-ink-muted">{row.username}</p>
         </div>
       ),
     },
@@ -126,10 +123,10 @@ export default function SessionsPage() {
       header: 'Perangkat & IP',
       render: (row) => (
         <div className="max-w-xs">
-          <p className="truncate text-xs text-ink" title={row.device ?? '-'}>
+          <p className="truncate font-semibold text-ink" title={row.device ?? '-'}>
             {row.device || '-'}
           </p>
-          <p className="font-mono text-[11px] text-ink-muted">
+          <p className="font-mono text-[11.5px] text-ink-muted">
             {row.ip_address || '-'}
           </p>
         </div>
@@ -139,7 +136,7 @@ export default function SessionsPage() {
       key: 'login_at',
       header: 'Waktu Login',
       render: (row) => (
-        <span className="whitespace-nowrap text-xs text-ink-muted">
+        <span className="whitespace-nowrap text-[12.5px] text-ink">
           {formatDateTime(row.login_at)}
         </span>
       ),
@@ -148,7 +145,7 @@ export default function SessionsPage() {
       key: 'last_activity_at',
       header: 'Aktivitas Terakhir',
       render: (row) => (
-        <span className="whitespace-nowrap text-xs text-ink-muted">
+        <span className="whitespace-nowrap text-[12.5px] text-ink-muted">
           {formatDateTime(row.last_activity_at)}
         </span>
       ),
@@ -164,38 +161,24 @@ export default function SessionsPage() {
           return <span className="text-xs text-ink-muted">Terkunci sistem</span>;
         }
         return (
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant="danger"
             onClick={() => openTerminateModal(row)}
-            className="cursor-pointer text-xs font-bold text-danger underline decoration-danger underline-offset-2 hover:text-danger-hover"
           >
-            Akhiri Sesi
-          </button>
+            Akhiri sesi
+          </Button>
         );
       },
     },
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-[28px] font-semibold leading-tight text-ink sm:text-[32px]">
-            Sesi Aktif
-          </h1>
-          <p className="mt-1 text-[13px] font-medium text-ink-muted">
-            SCR-22 · Pantau sesi login pengguna yang sedang aktif dan akhiri
-            sesi bila diperlukan
-          </p>
-        </div>
-        <Button
-          variant="secondary"
-          onClick={() => void loadSessions()}
-          disabled={loading}
-        >
-          Muat Ulang
-        </Button>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title="Sesi Aktif"
+        subtitle="Pengguna yang sedang masuk ke sistem"
+      />
 
       {successMessage && (
         <Alert
@@ -205,45 +188,43 @@ export default function SessionsPage() {
         />
       )}
 
-      <section className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
-        <form
-          onSubmit={handleSearchSubmit}
-          className="flex flex-wrap items-end gap-2.5"
-        >
-          <Input
-            label="Cari"
-            placeholder="Nama / username / IP / perangkat..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            containerClassName="w-64"
-          />
-          <Select
-            label="Peran"
-            options={FILTER_ROLE_OPTIONS}
-            value={filterRole}
-            onChange={(e) => {
-              setFilterRole(e.target.value);
-              setPage(1);
-            }}
-            containerClassName="w-48"
-          />
-          <Button type="submit" size="md" variant="secondary">
-            Terapkan
-          </Button>
-        </form>
-
-        <Table
-          columns={columns}
-          data={sessions}
-          rowKey={(row) => row.session_id}
-          loading={loading}
-          error={error}
-          onRetry={() => void loadSessions()}
-          emptyMessage="Tidak ada sesi aktif yang sesuai filter."
-          meta={meta}
-          onPageChange={setPage}
+      <form
+        onSubmit={handleSearchSubmit}
+        className="flex flex-wrap items-end gap-3"
+      >
+        <Input
+          label="Cari"
+          placeholder="Nama atau username..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          containerClassName="w-60"
         />
-      </section>
+        <Select
+          label="Peran"
+          options={FILTER_ROLE_OPTIONS}
+          value={filterRole}
+          onChange={(e) => {
+            setFilterRole(e.target.value);
+            setPage(1);
+          }}
+          containerClassName="w-48"
+        />
+        <Button type="submit" variant="secondary">
+          Cari
+        </Button>
+      </form>
+
+      <DataTable
+        columns={columns}
+        data={sessions}
+        rowKey={(row) => row.session_id}
+        loading={loading}
+        error={error}
+        onRetry={() => void loadSessions()}
+        emptyMessage="Tidak ada sesi aktif yang sesuai filter."
+        meta={meta}
+        onPageChange={setPage}
+      />
 
       <Modal
         open={Boolean(terminateTarget)}
@@ -274,7 +255,7 @@ export default function SessionsPage() {
           <p>
             Sesi login milik{' '}
             <span className="font-semibold">
-              {terminateTarget?.full_name} (@{terminateTarget?.username})
+              {terminateTarget?.full_name} ({terminateTarget?.username})
             </span>{' '}
             akan segera diakhiri. Pengguna tersebut harus login kembali untuk
             mengakses sistem.
