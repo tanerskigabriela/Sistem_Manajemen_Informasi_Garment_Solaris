@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Alert,
-  Badge,
   Button,
+  DataTable,
+  PageHeader,
   Select,
-  Table,
+  StatusBadge,
   type SelectOption,
   type TableColumn,
 } from '../../components/ui';
@@ -26,9 +27,6 @@ const FILTER_OPTIONS: SelectOption[] = [
   { value: 'false', label: 'Sudah dibaca' },
 ];
 
-/**
- * SCR-24: Notifikasi (FSD-2.24, Mockup Figma FSD-21.png).
- */
 export default function NotificationsPage() {
   const navigate = useNavigate();
   const { refreshMe } = useAuth();
@@ -42,7 +40,6 @@ export default function NotificationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
-  const [openingId, setOpeningId] = useState<string | null>(null);
 
   const loadNotifications = useCallback(async () => {
     setLoading(true);
@@ -51,8 +48,7 @@ export default function NotificationsPage() {
       const res = await fetchNotifications({
         page,
         per_page: 20,
-        unread:
-          filterUnread === '' ? undefined : filterUnread === 'true',
+        unread: filterUnread === '' ? undefined : filterUnread === 'true',
       });
       setItems(res.items);
       setUnreadCount(res.meta.unread_count);
@@ -75,7 +71,6 @@ export default function NotificationsPage() {
 
   async function handleOpen(row: NotificationRecord) {
     setActionError(null);
-    setOpeningId(row.id);
     try {
       if (!row.is_read) {
         await markNotificationRead(row.id);
@@ -88,8 +83,6 @@ export default function NotificationsPage() {
       }
     } catch (err) {
       setActionError(parseApiError(err).message);
-    } finally {
-      setOpeningId(null);
     }
   }
 
@@ -111,7 +104,7 @@ export default function NotificationsPage() {
       key: 'created_at',
       header: 'Waktu',
       render: (row) => (
-        <span className="whitespace-nowrap text-xs text-ink-muted">
+        <span className="whitespace-nowrap text-[12.5px] text-ink-muted">
           {formatDateTime(row.created_at)}
         </span>
       ),
@@ -128,43 +121,20 @@ export default function NotificationsPage() {
     {
       key: 'status',
       header: 'Status',
-      render: (row) => <Badge status={row.is_read ? 'DIBACA' : 'BARU'} />,
-    },
-        {
-      key: 'action',
-      header: '',
-      render: (row) => {
-        if (row.is_read && !row.link) {
-          return <span className="text-xs text-ink-muted">—</span>;
-        }
-        return (
-          <button
-            type="button"
-            disabled={openingId === row.id}
-            onClick={() => void handleOpen(row)}
-            className="cursor-pointer text-xs font-bold text-ink underline decoration-ink underline-offset-2 hover:text-brand hover:decoration-brand disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {openingId === row.id
-              ? 'Membuka...'
-              : row.link
-                ? 'Buka'
-                : 'Tandai dibaca'}
-          </button>
-        );
-      },
+      render: (row) => (
+        <StatusBadge tone={row.is_read ? 'neutral' : 'warning'}>
+          {row.is_read ? 'Sudah dibaca' : 'Belum dibaca'}
+        </StatusBadge>
+      ),
     },
   ];
-  
+
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="font-display text-[28px] font-semibold leading-tight text-ink sm:text-[32px]">
-          Notifikasi
-        </h1>
-        <p className="mt-1 text-[13px] font-medium text-ink-muted">
-          SCR-24 · Daftar notifikasi milik pengguna
-        </p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title="Notifikasi"
+        subtitle="Dibuka dari ikon lonceng di kanan atas"
+      />
 
       {actionError && (
         <Alert
@@ -174,47 +144,39 @@ export default function NotificationsPage() {
         />
       )}
 
-      <section className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-4">
-            <p className="text-base font-bold text-ink">
-              {unreadCount} belum dibaca
-            </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={markingAll}
-              disabled={unreadCount === 0}
-              onClick={() => void handleMarkAllRead()}
-            >
-              Tandai semua dibaca
-            </Button>
-          </div>
-
-          <Select
-            label="Filter"
-            options={FILTER_OPTIONS}
-            value={filterUnread}
-            onChange={(e) => {
-              setFilterUnread(e.target.value);
-              setPage(1);
-            }}
-            containerClassName="w-44"
-          />
-        </div>
-
-        <Table
-          columns={columns}
-          data={items}
-          rowKey={(row) => row.id}
-          loading={loading}
-          error={error}
-          onRetry={() => void loadNotifications()}
-          emptyMessage="Belum ada notifikasi."
-          meta={meta}
-          onPageChange={setPage}
+      <div className="flex flex-wrap items-end gap-3">
+        <Select
+          label="Filter"
+          options={FILTER_OPTIONS}
+          value={filterUnread}
+          onChange={(e) => {
+            setFilterUnread(e.target.value);
+            setPage(1);
+          }}
+          containerClassName="w-52"
         />
-      </section>
+        <Button
+          variant="secondary"
+          loading={markingAll}
+          disabled={unreadCount === 0}
+          onClick={() => void handleMarkAllRead()}
+        >
+          Tandai semua dibaca
+        </Button>
+      </div>
+
+      <DataTable
+        columns={columns}
+        data={items}
+        rowKey={(row) => row.id}
+        onRowClick={(row) => void handleOpen(row)}
+        loading={loading}
+        error={error}
+        onRetry={() => void loadNotifications()}
+        emptyMessage="Belum ada notifikasi."
+        meta={meta}
+        onPageChange={setPage}
+      />
     </div>
   );
 }
