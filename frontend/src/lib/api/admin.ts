@@ -39,6 +39,7 @@ export interface ListUsersParams {
   q?: string;
   role_code?: RoleCode;
   is_active?: boolean;
+  is_locked?: boolean;
 }
 
 export interface CreateUserPayload {
@@ -145,6 +146,9 @@ export async function fetchUsers(
   if (params.role_code) query.role_code = params.role_code;
   if (params.is_active !== undefined) {
     query.is_active = params.is_active ? 'true' : 'false';
+  }
+  if (params.is_locked !== undefined) {
+  query.is_locked = params.is_locked ? 'true' : 'false';
   }
 
   const res = await http.get<ApiSuccessResponse<UserRecord[]>>('/users', {
