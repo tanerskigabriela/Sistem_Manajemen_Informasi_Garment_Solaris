@@ -1,19 +1,19 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Alert, Button, Input } from '../ui';
-import { useAuth } from '../../contexts/AuthContext';
-import { parseApiError, toFieldErrorMap } from '../../lib/http';
-import { maxLength, required, validateForm } from '../../lib/validation';
-import type { AccessType } from '../../types/api';
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Alert, Button, Input } from "../ui";
+import { useAuth } from "../../contexts/AuthContext";
+import { parseApiError, toFieldErrorMap } from "../../lib/http";
+import { maxLength, required, validateForm } from "../../lib/validation";
+import type { AccessType } from "../../types/api";
 
-const ACCESS_STORAGE_KEY = 'solaris.access';
+const ACCESS_STORAGE_KEY = "solaris.access";
 
 function readStoredAccess(): AccessType {
   try {
     const saved = window.localStorage.getItem(ACCESS_STORAGE_KEY);
-    return saved === 'SMBD' ? 'SMBD' : 'RSI';
+    return saved === "SMBD" ? "SMBD" : "RSI";
   } catch {
-    return 'RSI';
+    return "RSI";
   }
 }
 
@@ -28,8 +28,8 @@ export function LoginModal({ open, onClose, redirectTo }: LoginModalProps) {
   const navigate = useNavigate();
 
   const [access, setAccess] = useState<AccessType>(readStoredAccess);
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -37,10 +37,10 @@ export function LoginModal({ open, onClose, redirectTo }: LoginModalProps) {
   useEffect(() => {
     if (!open || !onClose) return;
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === "Escape") onClose();
     };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
   }, [open, onClose]);
 
   if (!open) return null;
@@ -73,9 +73,9 @@ export function LoginModal({ open, onClose, redirectTo }: LoginModalProps) {
     try {
       const loggedInUser = await login(username.trim(), password, access);
       const defaultTarget =
-        loggedInUser.role_code === 'SUPERADMIN' ? '/smbd/data' : '/beranda';
+        loggedInUser.role_code === "SUPERADMIN" ? "/smbd/data" : "/beranda";
       const target =
-        redirectTo && redirectTo !== '/login' && redirectTo !== '/'
+        redirectTo && redirectTo !== "/login" && redirectTo !== "/"
           ? redirectTo
           : defaultTarget;
       onClose?.();
@@ -105,10 +105,7 @@ export function LoginModal({ open, onClose, redirectTo }: LoginModalProps) {
       >
         {/* Judul + tombol tutup */}
         <div className="mb-4 flex items-center justify-between">
-          <h1
-            id="login-modal-title"
-            className="text-[20px] font-bold text-ink"
-          >
+          <h1 id="login-modal-title" className="text-[20px] font-bold text-ink">
             Masuk
           </h1>
           {onClose && (
@@ -124,37 +121,45 @@ export function LoginModal({ open, onClose, redirectTo }: LoginModalProps) {
         </div>
 
         {/* Dua tab jenis akses (K-14, Bagian 7 & 15.8) */}
-        <div className="grid grid-cols-2 border border-line bg-surface">
+        <div
+          role="radiogroup"
+          aria-label="Jenis akses"
+          className="grid grid-cols-2 border border-line bg-surface"
+        >
           <button
             type="button"
-            onClick={() => handleSelectAccess('RSI')}
+            role="radio"
+            aria-checked={access === "RSI"}
+            onClick={() => handleSelectAccess("RSI")}
             className={[
-              'cursor-pointer py-2 text-[12.5px] font-semibold transition-colors',
-              access === 'RSI'
-                ? 'bg-gold text-charcoal'
-                : 'bg-surface text-ink-muted hover:bg-strip hover:text-ink',
-            ].join(' ')}
+              "cursor-pointer py-2 text-[12.5px] font-semibold transition-colors",
+              access === "RSI"
+                ? "bg-gold text-charcoal"
+                : "bg-surface text-ink-muted hover:bg-strip hover:text-ink",
+            ].join(" ")}
           >
             Order &amp; Produksi
           </button>
           <button
             type="button"
-            onClick={() => handleSelectAccess('SMBD')}
+            role="radio"
+            aria-checked={access === "SMBD"}
+            onClick={() => handleSelectAccess("SMBD")}
             className={[
-              'cursor-pointer border-l border-line py-2 text-[12.5px] font-semibold transition-colors',
-              access === 'SMBD'
-                ? 'bg-gold text-charcoal'
-                : 'bg-surface text-ink-muted hover:bg-strip hover:text-ink',
-            ].join(' ')}
+              "cursor-pointer border-l border-line py-2 text-[12.5px] font-semibold transition-colors",
+              access === "SMBD"
+                ? "bg-gold text-charcoal"
+                : "bg-surface text-ink-muted hover:bg-strip hover:text-ink",
+            ].join(" ")}
           >
             Basis Data
           </button>
         </div>
 
         <p className="mt-2.5 text-[11.5px] leading-relaxed text-ink-muted">
-          {access === 'RSI'
-            ? 'Untuk Pimpinan, Marketing, PPIC, Supervisor, QC, dan Administrator'
-            : 'Khusus Super Admin, pengelolaan basis data'}
+          {access === "RSI"
+            ? "Untuk Pimpinan, Marketing, PPIC, Supervisor, QC, dan Administrator"
+            : "Khusus Super Admin, pengelolaan basis data"}
         </p>
 
         <form

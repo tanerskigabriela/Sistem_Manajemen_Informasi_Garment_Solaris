@@ -1,10 +1,10 @@
-import sql from 'mssql';
+import sql from "mssql";
 import {
   SESSION_END_REASON,
   SESSION_STATUS,
   type RoleCode,
-} from '../constants';
-import { BaseRepository, type FindAllOptions } from './base.repository';
+} from "../constants";
+import { BaseRepository, type FindAllOptions } from "./base.repository";
 
 export interface UserRecord {
   id: string;
@@ -72,14 +72,12 @@ export interface ResetPasswordParams {
 
 export class UsersRepository extends BaseRepository<UserRecord> {
   constructor() {
-    super('app.users', 'rsi');
+    super("app.users", "rsi");
   }
 
   async findById(id: string): Promise<UserRecord | null> {
     const pool = await this.getPool();
-    const result = await pool
-      .request()
-      .input('id', sql.UniqueIdentifier, id)
+    const result = await pool.request().input("id", sql.UniqueIdentifier, id)
       .query<UserRecord>(`
         SELECT
           u.id,
@@ -111,9 +109,11 @@ export class UsersRepository extends BaseRepository<UserRecord> {
     tx: sql.Transaction,
     id: string,
   ): Promise<UserLockRecord | null> {
-    const result = await new sql.Request(tx)
-      .input('id', sql.UniqueIdentifier, id)
-      .query<UserLockRecord>(`
+    const result = await new sql.Request(tx).input(
+      "id",
+      sql.UniqueIdentifier,
+      id,
+    ).query<UserLockRecord>(`
         SELECT u.id, u.username, u.role_code, u.is_active, u.is_locked
         FROM app.users u WITH (UPDLOCK)
         WHERE u.id = @id
@@ -140,35 +140,35 @@ export class UsersRepository extends BaseRepository<UserRecord> {
     const buildRequest = () => {
       const req = pool.request();
       if (filter.q) {
-        req.input('q', sql.NVarChar(102), `%${filter.q}%`);
+        req.input("q", sql.NVarChar(102), `%${filter.q}%`);
       }
       if (filter.role_code) {
-        req.input('role_code', sql.VarChar(12), filter.role_code);
+        req.input("role_code", sql.VarChar(12), filter.role_code);
       }
       if (filter.is_active !== undefined) {
-        req.input('is_active', sql.Bit, filter.is_active ? 1 : 0);
+        req.input("is_active", sql.Bit, filter.is_active ? 1 : 0);
       }
       if (filter.is_locked !== undefined) {
-      req.input('is_locked', sql.Bit, filter.is_locked ? 1 : 0);
+        req.input("is_locked", sql.Bit, filter.is_locked ? 1 : 0);
       }
       return req;
     };
 
     if (filter.q) {
-      conditions.push('(u.username LIKE @q OR e.full_name LIKE @q)');
+      conditions.push("(u.username LIKE @q OR e.full_name LIKE @q)");
     }
     if (filter.role_code) {
-      conditions.push('u.role_code = @role_code');
+      conditions.push("u.role_code = @role_code");
     }
     if (filter.is_active !== undefined) {
-      conditions.push('u.is_active = @is_active');
+      conditions.push("u.is_active = @is_active");
     }
     if (filter.is_locked !== undefined) {
-    conditions.push('u.is_locked = @is_locked');
+      conditions.push("u.is_locked = @is_locked");
     }
 
     const whereClause =
-      conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+      conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
     const offset = (filter.page - 1) * filter.per_page;
 
     const countResult = await buildRequest().query<{ total: number }>(`
@@ -179,9 +179,8 @@ export class UsersRepository extends BaseRepository<UserRecord> {
     `);
 
     const listResult = await buildRequest()
-      .input('offset', sql.Int, offset)
-      .input('per_page', sql.Int, filter.per_page)
-      .query<UserRecord>(`
+      .input("offset", sql.Int, offset)
+      .input("per_page", sql.Int, filter.per_page).query<UserRecord>(`
         SELECT
           u.id,
           u.employee_id,
@@ -220,11 +219,11 @@ export class UsersRepository extends BaseRepository<UserRecord> {
     const pool = await this.getPool();
     const req = pool.request();
     const searchCond = q
-      ? 'AND (v.full_name LIKE @q OR v.division_name LIKE @q OR v.position_name LIKE @q)'
-      : '';
+      ? "AND (v.full_name LIKE @q OR v.division_name LIKE @q OR v.position_name LIKE @q)"
+      : "";
 
     if (q) {
-      req.input('q', sql.NVarChar(102), `%${q}%`);
+      req.input("q", sql.NVarChar(102), `%${q}%`);
     }
 
     const result = await req.query<AvailableEmployeeRecord>(`
@@ -251,9 +250,11 @@ export class UsersRepository extends BaseRepository<UserRecord> {
     tx: sql.Transaction,
     employeeId: string,
   ): Promise<boolean> {
-    const result = await new sql.Request(tx)
-      .input('employee_id', sql.UniqueIdentifier, employeeId)
-      .query<{ id: string }>(`
+    const result = await new sql.Request(tx).input(
+      "employee_id",
+      sql.UniqueIdentifier,
+      employeeId,
+    ).query<{ id: string }>(`
         SELECT id
         FROM garment.employees
         WHERE id = @employee_id AND is_active = 1
@@ -268,9 +269,11 @@ export class UsersRepository extends BaseRepository<UserRecord> {
     employeeId: string,
   ): Promise<{ usernameExists: boolean; employeeExists: boolean }> {
     const result = await new sql.Request(tx)
-      .input('username', sql.VarChar(50), username)
-      .input('employee_id', sql.UniqueIdentifier, employeeId)
-      .query<{ username: string; employee_id: string }>(`
+      .input("username", sql.VarChar(50), username)
+      .input("employee_id", sql.UniqueIdentifier, employeeId).query<{
+      username: string;
+      employee_id: string;
+    }>(`
         SELECT username, employee_id
         FROM app.users WITH (UPDLOCK, HOLDLOCK)
         WHERE username = @username OR employee_id = @employee_id
@@ -291,11 +294,12 @@ export class UsersRepository extends BaseRepository<UserRecord> {
     params: CreateUserRowParams,
   ): Promise<string> {
     const result = await new sql.Request(tx)
-      .input('employee_id', sql.UniqueIdentifier, params.employee_id)
-      .input('username', sql.VarChar(50), params.username)
-      .input('password_hash', sql.VarChar(100), params.password_hash)
-      .input('role_code', sql.VarChar(12), params.role_code)
-      .query<{ id: string }>(`
+      .input("employee_id", sql.UniqueIdentifier, params.employee_id)
+      .input("username", sql.VarChar(50), params.username)
+      .input("password_hash", sql.VarChar(100), params.password_hash)
+      .input("role_code", sql.VarChar(12), params.role_code).query<{
+      id: string;
+    }>(`
         INSERT INTO app.users (employee_id, username, password_hash, role_code)
         OUTPUT inserted.id
         VALUES (@employee_id, @username, @password_hash, @role_code)
@@ -309,10 +313,9 @@ export class UsersRepository extends BaseRepository<UserRecord> {
     params: UpdateUserRowParams,
   ): Promise<void> {
     await new sql.Request(tx)
-      .input('id', sql.UniqueIdentifier, params.id)
-      .input('role_code', sql.VarChar(12), params.role_code)
-      .input('is_active', sql.Bit, params.is_active ? 1 : 0)
-      .query(`
+      .input("id", sql.UniqueIdentifier, params.id)
+      .input("role_code", sql.VarChar(12), params.role_code)
+      .input("is_active", sql.Bit, params.is_active ? 1 : 0).query(`
         UPDATE app.users
         SET role_code = @role_code,
             is_active = @is_active,
@@ -322,9 +325,7 @@ export class UsersRepository extends BaseRepository<UserRecord> {
   }
 
   async unlockAccount(tx: sql.Transaction, userId: string): Promise<void> {
-    await new sql.Request(tx)
-      .input('id', sql.UniqueIdentifier, userId)
-      .query(`
+    await new sql.Request(tx).input("id", sql.UniqueIdentifier, userId).query(`
         UPDATE app.users
         SET is_locked = 0,
             failed_login_count = 0,
@@ -338,12 +339,12 @@ export class UsersRepository extends BaseRepository<UserRecord> {
     params: ResetPasswordParams,
   ): Promise<void> {
     await new sql.Request(tx)
-      .input('target_user_id', sql.UniqueIdentifier, params.target_user_id)
-      .input('new_password_hash', sql.VarChar(100), params.new_password_hash)
-      .input('handled_by', sql.UniqueIdentifier, params.handled_by)
-      .input('device', sql.NVarChar(150), params.device)
-      .input('ip_address', sql.VarChar(45), params.ip_address)
-      .execute('app.sp_reset_password');
+      .input("target_user_id", sql.UniqueIdentifier, params.target_user_id)
+      .input("new_password_hash", sql.VarChar(100), params.new_password_hash)
+      .input("handled_by", sql.UniqueIdentifier, params.handled_by)
+      .input("device", sql.NVarChar(150), params.device)
+      .input("ip_address", sql.VarChar(45), params.ip_address)
+      .execute("app.sp_reset_password");
   }
 
   async terminateSessionsOnDeactivate(
@@ -351,10 +352,10 @@ export class UsersRepository extends BaseRepository<UserRecord> {
     userId: string,
   ): Promise<void> {
     await new sql.Request(tx)
-      .input('user_id', sql.UniqueIdentifier, userId)
-      .input('active_status', sql.VarChar(10), SESSION_STATUS.AKTIF)
-      .input('ended_status', sql.VarChar(10), SESSION_STATUS.BERAKHIR)
-      .input('end_reason', sql.VarChar(20), SESSION_END_REASON.AKUN_NONAKTIF)
+      .input("user_id", sql.UniqueIdentifier, userId)
+      .input("active_status", sql.VarChar(10), SESSION_STATUS.AKTIF)
+      .input("ended_status", sql.VarChar(10), SESSION_STATUS.BERAKHIR)
+      .input("end_reason", sql.VarChar(20), SESSION_END_REASON.AKUN_NONAKTIF)
       .query(`
         UPDATE app.sessions
         SET status = @ended_status,
