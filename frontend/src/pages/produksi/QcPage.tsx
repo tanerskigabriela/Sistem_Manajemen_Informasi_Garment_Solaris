@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Alert, Badge, Button, Input, Select } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { QC_STAGES, produksiApi, typeCodeOf, type QcStageSummary, type StageCode } from '../../lib/api/produksi';
@@ -22,7 +23,9 @@ export default function QcPage() {
   const canRecord = user?.role_code === 'QC';
 
   const spkList = useApprovedSpk();
-  const [spkId, setSpkId] = useState('');
+  // `?spk={id}` dari tombol di Beranda langsung memilih SPK itu (KONTRAK 15.4)
+  const [params] = useSearchParams();
+  const [spkId, setSpkId] = useState(() => params.get('spk') ?? '');
   const view = useLoad(() => (spkId ? produksiApi.qcResults(spkId) : Promise.resolve(null)), [spkId]);
   const spk = (spkList.data?.rows ?? []).find((s) => s.spk_id === spkId);
   const standards = useLoad(

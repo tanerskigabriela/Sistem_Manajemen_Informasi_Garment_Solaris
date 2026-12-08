@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Alert, Button, Input, Select, Textarea } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { STAGES, produksiApi, type ProgressEntry, type StageCode, type StageSummary } from '../../lib/api/produksi';
@@ -19,7 +20,9 @@ export default function ProgresPage() {
   const canRecord = user?.role_code === 'SPV';
 
   const spkList = useApprovedSpk();
-  const [spkId, setSpkId] = useState('');
+  // `?spk={id}` dari tombol di Beranda langsung memilih SPK itu (KONTRAK 15.4)
+  const [params] = useSearchParams();
+  const [spkId, setSpkId] = useState(() => params.get('spk') ?? '');
   const view = useLoad(() => (spkId ? produksiApi.progress(spkId) : Promise.resolve(null)), [spkId]);
 
   const [stage, setStage] = useState<StageCode>('CUTTING');

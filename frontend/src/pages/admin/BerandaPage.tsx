@@ -20,6 +20,7 @@ import {
 import { formatDateTime, formatRole } from '../../lib/format';
 import { parseApiError } from '../../lib/http';
 import { BerandaMarketing, BerandaPimpinan } from '../order/BerandaOrder';
+import { BerandaPPIC, BerandaQC, BerandaSupervisor } from '../produksi/BerandaProduksi';
 
 function getGreeting(): string {
   const hour = new Date().getHours();
@@ -242,6 +243,9 @@ export default function BerandaPage() {
 
   if (user.role_code === 'PIMPINAN') return <BerandaPimpinan />;
   if (user.role_code === 'MARKETING') return <BerandaMarketing />;
+  if (user.role_code === 'PPIC') return <BerandaPPIC />;
+  if (user.role_code === 'SPV') return <BerandaSupervisor />;
+  if (user.role_code === 'QC') return <BerandaQC />;
 
   const quickMenus = (user.menus ?? []).filter((m) => m.path !== '/beranda');
 

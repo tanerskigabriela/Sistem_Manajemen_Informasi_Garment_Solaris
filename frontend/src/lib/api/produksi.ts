@@ -130,6 +130,7 @@ export interface SpkRow {
   item_code: string;
   item_name: string;
   color: string;
+  line_id: string;
   line_name: string;
   total_qty: number;
   target_date: string;
@@ -149,7 +150,6 @@ export interface StageSummary {
 }
 
 export interface SpkDetail extends SpkRow {
-  line_id: string;
   created_by_name: string;
   decided_by_name: string | null;
   reject_reason: string | null;
@@ -260,7 +260,7 @@ export const produksiApi = {
     send<{ id: string; readiness: string }>('patch', `/materials/${id}`, body),
 
   // SCR-11 / SCR-08
-  spkList: (params: { status?: string; order_id?: string; page?: number; per_page?: number } = {}) =>
+  spkList: (params: { status?: string; order_id?: string; line_id?: string; page?: number; per_page?: number } = {}) =>
     getPaged<SpkRow>('/spk', clean({ per_page: 100, ...params })),
   spk: (id: string) => get<SpkDetail>(`/spk/${id}`),
   submitSpk: (body: SpkInput) => send<{ id: string; spk_no: string; status: string }>('post', '/spk', body),

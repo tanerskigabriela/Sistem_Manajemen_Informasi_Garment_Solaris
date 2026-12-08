@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Input, RadioGroup, Select } from '../../components/ui';
 import { orderApi } from '../../lib/api/order';
 import { produksiApi, type MaterialInput, type OrderMaterial } from '../../lib/api/produksi';
-import { formatDate, formatNumber } from '../../lib/format';
+import { formatNumber } from '../../lib/format';
 import { parseApiError, toFieldErrorMap } from '../../lib/http';
 import { mustBeChecked, positiveNumber, required, validateForm } from '../../lib/validation';
 import { Card, DataTable, PageHeader, today, useLoad, type Col } from '../order/shared';
 import { orderLabel, toNumber, useProductionOrders } from './common';
 
 // SCR-10 Bahan Baku per Style (FSD-2.9, mockup Gambar 3.10). Hanya PPIC.
-// Atas: form Catat / Ubah Bahan. Bawah: status kesiapan style + daftar bahan.
+// Kiri: form Catat / Ubah Bahan. Kanan: status kesiapan style + daftar bahan (KONTRAK 15.5).
 // Bahan dipilih dari master bahan baku (KONTRAK v2), bukan diketik bebas.
 
 interface FormState {
@@ -157,7 +157,7 @@ export default function BahanBakuPage() {
     { key: 'bahan', header: 'Bahan', render: (m) => m.material_name },
     { key: 'jumlah', header: 'Jumlah', align: 'right', render: (m) => `${formatNumber(m.qty)} ${m.unit}` },
     { key: 'asal', header: 'Asal', render: (m) => (m.source === 'BUYER' ? 'Buyer' : m.supplier_name ?? 'Supplier') },
-    { key: 'cek', header: 'Diperiksa oleh', render: (m) => `${m.checked_by_name} · ${formatDate(m.received_date)}` },
+    { key: 'cek', header: 'Diperiksa oleh', render: (m) => m.checked_by_name },
     {
       key: 'aksi',
       header: 'Aksi',
@@ -174,170 +174,169 @@ export default function BahanBakuPage() {
 
   return (
     <div>
-      <PageHeader code="SCR-10" title="Bahan Baku" subtitle="Bahan yang dicatat sudah diperiksa dan dinyatakan layak" />
+      <PageHeader title="Bahan Baku" subtitle="Catat bahan per style sebelum SPK diajukan" />
 
       {flash && <Alert className="mb-4" variant="success" message={flash} onClose={() => setFlash(null)} />}
       {orders.error && <Alert className="mb-4" variant="danger" title="Gagal memuat order" message={orders.error} onRetry={orders.reload} />}
 
-      <Card title={editing ? `Ubah Bahan · ${editing.material_name}` : 'Catat / Ubah Bahan'} className="mb-5">
-        {formError && <Alert className="mb-4" variant="danger" message={formError} />}
-        <div className="grid gap-4 md:grid-cols-3">
-          {/* 1-3 */}
-          <Select
-            label="Order"
-            required
-            placeholder={orders.loading ? 'Memuat...' : 'Pilih order'}
-            value={orderId}
-            onChange={(e) => {
-              setOrderId(e.target.value);
-              setStyleId('');
-              startEdit(null);
-            }}
-            options={(orders.data ?? []).map((o) => ({ value: o.order_id, label: orderLabel(o) }))}
-            error={errors.order}
-          />
-          <Select
-            label="Style"
-            required
-            placeholder={orderId ? 'Pilih style' : 'Pilih order dulu'}
-            disabled={!orderId || order.loading}
-            value={styleId}
-            onChange={(e) => {
-              setStyleId(e.target.value);
-              startEdit(null);
-            }}
-            options={styles.map((d) => ({ value: d.id, label: `${d.item_code} · ${d.buyer_style_name ?? d.item_name} · ${d.color}` }))}
-            error={errors.style}
-          />
-          <Select
-            label="Bahan"
-            required
-            placeholder={rawMaterials.loading ? 'Memuat...' : 'Pilih bahan'}
-            disabled={locked}
-            value={form.material_id}
-            onChange={(e) => pickMaterial(e.target.value)}
-            options={materialOptions}
-            error={errors.material_id}
-          />
-
-          {/* 4-7 */}
-          <div className="grid grid-cols-2 gap-3">
+      {/* KONTRAK 15.5: form di kiri, tabel bahan per style di kanan, tombol Ubah saja (T-07) */}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <Card title={editing ? `Ubah bahan · ${editing.material_name}` : 'Catat bahan baku'}>
+          {formError && <Alert className="mb-4" variant="danger" message={formError} />}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select
+              label="Order"
+              required
+              placeholder={orders.loading ? 'Memuat...' : 'Pilih order'}
+              value={orderId}
+              onChange={(e) => {
+                setOrderId(e.target.value);
+                setStyleId('');
+                startEdit(null);
+              }}
+              options={(orders.data ?? []).map((o) => ({ value: o.order_id, label: orderLabel(o) }))}
+              error={errors.order}
+            />
+            <Select
+              label="Style"
+              required
+              placeholder={orderId ? 'Pilih style' : 'Pilih order dulu'}
+              disabled={!orderId || order.loading}
+              value={styleId}
+              onChange={(e) => {
+                setStyleId(e.target.value);
+                startEdit(null);
+              }}
+              options={styles.map((d) => ({ value: d.id, label: `${d.item_code} · ${d.buyer_style_name ?? d.item_name} · ${d.color}` }))}
+              error={errors.style}
+            />
+            <Select
+              label="Bahan"
+              required
+              containerClassName="sm:col-span-2"
+              placeholder={rawMaterials.loading ? 'Memuat...' : 'Pilih bahan'}
+              disabled={locked}
+              value={form.material_id}
+              onChange={(e) => pickMaterial(e.target.value)}
+              options={materialOptions}
+              error={errors.material_id}
+            />
             <Input label="Jumlah" required type="number" min={0} step="any" disabled={locked} value={form.qty} onChange={(e) => set('qty', e.target.value)} error={errors.qty} />
             <Input label="Satuan" required disabled={locked} value={form.unit} onChange={(e) => set('unit', e.target.value)} error={errors.unit} />
-          </div>
-          <RadioGroup
-            name="asal-bahan"
-            label="Asal bahan"
-            required
-            inline
-            disabled={locked}
-            value={form.source}
-            onChange={(v) => set('source', v as FormState['source'])}
-            options={[
-              { value: 'BUYER', label: 'Buyer' },
-              { value: 'SUPPLIER', label: 'Supplier' },
-            ]}
-          />
-          {form.source === 'SUPPLIER' ? (
-            <Select
-              label="Supplier"
+            <RadioGroup
+              name="asal-bahan"
+              label="Asal bahan"
               required
-              placeholder="Pilih supplier"
+              inline
               disabled={locked}
-              value={form.supplier_id}
-              onChange={(e) => set('supplier_id', e.target.value)}
-              options={(suppliers.data ?? []).filter((s) => s.is_active).map((s) => ({ value: s.id, label: s.supplier_name }))}
-              error={errors.supplier_id}
-              hint="Supplier belum ada? Tambahkan dulu di menu Supplier."
+              value={form.source}
+              onChange={(v) => set('source', v as FormState['source'])}
+              options={[
+                { value: 'BUYER', label: 'Buyer' },
+                { value: 'SUPPLIER', label: 'Supplier' },
+              ]}
             />
-          ) : (
-            <div />
-          )}
-
-          {/* 8-11 */}
-          {form.source === 'SUPPLIER' ? (
-            <Input
-              label="Harga bahan (Rp)"
-              required={!editing || editing.source !== 'SUPPLIER'}
-              type="number"
-              min={0}
-              step="any"
-              disabled={locked}
-              value={form.material_price}
-              onChange={(e) => set('material_price', e.target.value)}
-              error={errors.material_price}
-              hint={editing?.source === 'SUPPLIER' ? 'Kosongkan bila harga tidak berubah.' : `per ${form.unit || 'satuan'}`}
-            />
-          ) : (
-            <div />
-          )}
-          <Input
-            label="Tanggal diterima"
-            required
-            type="date"
-            disabled={locked}
-            value={form.received_date}
-            onChange={(e) => set('received_date', e.target.value)}
-            error={errors.received_date}
-          />
-          <div className="flex flex-col justify-end gap-3">
-            <Checkbox
-              label="Bahan ini telah diperiksa dan dinyatakan layak (jumlah sesuai dan tidak cacat)."
-              checked={form.eligibility_confirmed}
-              disabled={locked}
-              onChange={(e) => set('eligibility_confirmed', e.target.checked)}
-              error={errors.eligibility_confirmed}
-            />
-          </div>
-        </div>
-        <div className="mt-4 flex justify-end gap-2">
-          {editing && (
-            <Button variant="secondary" onClick={() => startEdit(null)}>
-              Batal
-            </Button>
-          )}
-          <Button className="px-8" loading={saving} disabled={locked || !styleId} onClick={save}>
-            Simpan
-          </Button>
-        </div>
-      </Card>
-
-      {/* 12-13. Status kesiapan style */}
-      <Card
-        title={
-          header ? (
-            <span className="flex items-center gap-2">
-              Status kesiapan {header.item_code}: <Badge status={header.readiness} />
-            </span>
-          ) : (
-            'Status kesiapan style'
-          )
-        }
-      >
-        {!styleId ? (
-          <p className="py-6 text-center text-sm text-ink-muted">Pilih order dan style untuk melihat bahan yang sudah dicatat.</p>
-        ) : (
-          <>
-            <DataTable
-              columns={columns}
-              rows={header?.materials ?? []}
-              rowKey={(m) => m.id}
-              selectedKey={editing?.id}
-              loading={style.loading}
-              error={style.error}
-              onRetry={style.reload}
-              emptyMessage="Belum ada bahan yang dicatat untuk style ini (status: Belum Siap)."
-            />
-            {locked && (
-              <Alert
-                className="mt-4"
-                variant="warning"
-                message={`Data bahan ${header?.item_code} tidak dapat diubah karena SPK sudah diajukan/disetujui.`}
+            {form.source === 'SUPPLIER' ? (
+              <Select
+                label="Supplier"
+                required
+                placeholder="Pilih supplier"
+                disabled={locked}
+                value={form.supplier_id}
+                onChange={(e) => set('supplier_id', e.target.value)}
+                options={(suppliers.data ?? []).filter((s) => s.is_active).map((s) => ({ value: s.id, label: s.supplier_name }))}
+                error={errors.supplier_id}
+                hint="Supplier belum ada? Tambahkan dulu di menu Supplier."
+              />
+            ) : (
+              <div className="hidden sm:block" />
+            )}
+            {form.source === 'SUPPLIER' && (
+              <Input
+                label="Harga bahan (Rp)"
+                required={!editing || editing.source !== 'SUPPLIER'}
+                type="number"
+                min={0}
+                step="any"
+                disabled={locked}
+                value={form.material_price}
+                onChange={(e) => set('material_price', e.target.value)}
+                error={errors.material_price}
+                hint={editing?.source === 'SUPPLIER' ? 'Kosongkan bila harga tidak berubah.' : `per ${form.unit || 'satuan'}`}
               />
             )}
-          </>
-        )}
-      </Card>
+            <Input
+              label="Tanggal diterima"
+              required
+              type="date"
+              disabled={locked}
+              value={form.received_date}
+              onChange={(e) => set('received_date', e.target.value)}
+              error={errors.received_date}
+            />
+            <div className="border border-line bg-strip px-3 py-2.5 sm:col-span-2">
+              <Checkbox
+                label="Bahan ini telah diperiksa dan dinyatakan layak (jumlah sesuai dan tidak cacat)."
+                checked={form.eligibility_confirmed}
+                disabled={locked}
+                onChange={(e) => set('eligibility_confirmed', e.target.checked)}
+                error={errors.eligibility_confirmed}
+              />
+            </div>
+          </div>
+          <div className="mt-4 flex justify-end gap-2">
+            {editing && (
+              <Button variant="secondary" onClick={() => startEdit(null)}>
+                Batal
+              </Button>
+            )}
+            <Button className="px-6" loading={saving} disabled={locked || !styleId} onClick={save}>
+              {editing ? 'Simpan Perubahan' : 'Simpan Bahan'}
+            </Button>
+          </div>
+        </Card>
+
+        <Card
+          title={
+            header ? (
+              <span className="flex flex-wrap items-center gap-2">
+                Bahan untuk {header.item_code} {header.color}
+                <Badge status={header.readiness} />
+              </span>
+            ) : (
+              'Bahan per style'
+            )
+          }
+        >
+          {!styleId ? (
+            <p className="py-6 text-center text-sm text-ink-muted">Pilih order dan style untuk melihat bahan yang sudah dicatat.</p>
+          ) : (
+            <>
+              <DataTable
+                columns={columns}
+                rows={header?.materials ?? []}
+                rowKey={(m) => m.id}
+                selectedKey={editing?.id}
+                loading={style.loading}
+                error={style.error}
+                onRetry={style.reload}
+                emptyMessage="Belum ada bahan yang dicatat untuk style ini (status: Belum Siap)."
+              />
+              {locked ? (
+                <Alert
+                  className="mt-4"
+                  variant="warning"
+                  message={`Data bahan ${header?.item_code} tidak dapat diubah karena SPK sudah diajukan/disetujui.`}
+                />
+              ) : (
+                <p className="mt-3 text-[12px] text-ink-muted">
+                  Salah input diperbaiki lewat Ubah. Setelah SPK diajukan, bahan style ini terkunci.
+                </p>
+              )}
+            </>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }
