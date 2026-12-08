@@ -86,7 +86,13 @@ export const STATUS_MSG = {
     "Pengajuan tidak dapat ditarik karena order sudah diputuskan.",
   ORDER_FINAL: "Order ini bersifat final dan hanya dapat dilihat.",
   NO_POLICY: "Kebijakan pembatalan untuk order ini belum tersedia.",
+  NO_CONFIRMATION:
+    "Konfirmasi order hanya tersedia untuk order yang sudah disetujui.",
 } as const;
+
+// KONTRAK 14.5: Konfirmasi Order hanya untuk DISETUJUI, DALAM_PRODUKSI, SELESAI
+export const confirmationUnavailable = () =>
+  new AppError(409, "ERR-ORD-08", STATUS_MSG.NO_CONFIRMATION);
 
 export const reasonRequired = () =>
   new AppError(422, "ERR-VAL-06", STATUS_MSG.REASON_REQUIRED, [
