@@ -35,6 +35,7 @@ export const listSpkQuery = z.object({
     .enum([SPK_STATUS.MENUNGGU_PERSETUJUAN, SPK_STATUS.DISETUJUI, SPK_STATUS.DITOLAK])
     .optional(),
   order_id: z.string().uuid(INVALID_ID).optional(),
+  line_id: z.string().uuid(INVALID_ID).optional(),
   page: z.coerce.number().int().min(1).default(1),
   per_page: z.coerce.number().int().min(1).max(100).default(10),
 });

@@ -326,6 +326,7 @@ SELECT
     i.item_code,
     i.item_name,
     d.color,
+    s.line_id,
     l.line_name,
     (SELECT SUM(z.qty) FROM garment.spk_sizes z WHERE z.spk_id = s.id) AS total_qty,
     s.target_date,
@@ -471,6 +472,13 @@ BEGIN
                   WHERE NOT EXISTS (SELECT 1 FROM garment.order_detail_sizes z
                                     WHERE z.order_detail_id = @order_detail_id AND z.size = s.size))
     BEGIN SET @result = 'INVALID_SIZES'; RETURN; END;
+
+    -- 14.5 (T-08): jumlah tiap ukuran tidak boleh melebihi sisa order ukuran itu (qty - cancelled_qty)
+    IF EXISTS (SELECT 1 FROM @s s
+               JOIN garment.order_detail_sizes z
+                 ON z.order_detail_id = @order_detail_id AND z.size = s.size
+               WHERE s.qty > z.qty - z.cancelled_qty)
+    BEGIN SET @result = 'SIZE_EXCEEDS'; RETURN; END;
 
     DECLARE @own_tran BIT = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
 

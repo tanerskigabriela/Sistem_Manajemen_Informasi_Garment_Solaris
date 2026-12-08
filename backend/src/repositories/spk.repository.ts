@@ -12,6 +12,7 @@ export interface SpkListRow {
   item_code: string;
   item_name: string;
   color: string;
+  line_id: string;
   line_name: string;
   total_qty: number;
   target_date: string;
@@ -54,7 +55,7 @@ export interface SubmitSpkSpResult {
 
 const SELECT_LIST = `
   SELECT spk_id, spk_no, order_id, order_code, order_status, order_detail_id,
-         item_code, item_name, color, line_name, total_qty,
+         item_code, item_name, color, line_id, line_name, total_qty,
          CONVERT(VARCHAR(10), target_date, 23) AS target_date,
          status, approved_at, created_at
   FROM garment.v_spk_list`;
@@ -88,10 +89,12 @@ export class SpkRepository extends BaseRepository<SpkListRow> {
     const bind = (req: sql.Request) => {
       if (options.status) req.input('status', sql.VarChar(20), options.status);
       if (options.order_id) req.input('order_id', sql.UniqueIdentifier, options.order_id);
+      if (options.line_id) req.input('line_id', sql.UniqueIdentifier, options.line_id);
       return req;
     };
     if (options.status) where.push('status = @status');
     if (options.order_id) where.push('order_id = @order_id');
+    if (options.line_id) where.push('line_id = @line_id');
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
     const countResult = await bind(pool.request()).query<{ total: number }>(
