@@ -9,13 +9,26 @@ export function assertSpkFound(ctx: SpkContext | null): SpkContext {
   return ctx;
 }
 
-/** RB-40: hanya SPK DISETUJUI dari order yang tidak DIBATALKAN (ERR-PRG-01). */
+/** Status order yang final: progres dan hasil QC tidak boleh dicatat lagi (RB-23, kontrak 14.5). */
+const FINAL_ORDER_STATUSES: readonly string[] = [
+  ORDER_STATUS.DIBATALKAN,
+  ORDER_STATUS.DITOLAK,
+  ORDER_STATUS.DITARIK,
+];
+
+/**
+ * RB-23: order DIBATALKAN, DITOLAK, atau DITARIK ditolak dengan ERR-ORD-05 (kontrak 14.5).
+ * RB-40: selain itu, hanya SPK DISETUJUI yang boleh dicatat (ERR-PRG-01).
+ */
 export function assertRecordable(ctx: SpkContext): void {
-  if (ctx.spk_status !== SPK_STATUS.DISETUJUI || ctx.order_status === ORDER_STATUS.DIBATALKAN) {
+  if (FINAL_ORDER_STATUSES.includes(ctx.order_status)) {
+    throw new AppError(409, 'ERR-ORD-05', 'Order ini bersifat final dan hanya dapat dilihat.');
+  }
+  if (ctx.spk_status !== SPK_STATUS.DISETUJUI) {
     throw new AppError(
       409,
       'ERR-PRG-01',
-      'Pencatatan hanya dapat dilakukan untuk SPK yang disetujui dan order yang tidak dibatalkan.',
+      'Pencatatan hanya dapat dilakukan untuk SPK yang disetujui.',
     );
   }
 }
