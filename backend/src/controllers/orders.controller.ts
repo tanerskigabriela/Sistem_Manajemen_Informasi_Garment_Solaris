@@ -52,3 +52,16 @@ export async function getOrder(
     next(error);
   }
 }
+
+// KONTRAK 14.5: GET /orders/{id}/confirmation (SCR-27 Konfirmasi Order)
+export async function getOrderConfirmation(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    sendSuccess(res, await service.getConfirmation(req.params.id));
+  } catch (error) {
+    next(error);
+  }
+}

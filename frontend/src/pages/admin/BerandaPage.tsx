@@ -4,6 +4,7 @@ import { Alert, Badge, Button } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatRole } from '../../lib/format';
 import type { RoleCode } from '../../types/api';
+import { BerandaMarketing, BerandaPimpinan } from "../order/BerandaOrder";
 
 const ROLE_DESCRIPTIONS: Record<RoleCode, string> = {
   SUPERADMIN:
@@ -63,7 +64,8 @@ export default function BerandaPage() {
       />
     );
   }
-
+  if (user.role_code === "PIMPINAN") return <BerandaPimpinan />;
+  if (user.role_code === "MARKETING") return <BerandaMarketing />;
   const quickActions = (user.menus ?? []).filter(
     (item) => item.path !== '/beranda',
   );

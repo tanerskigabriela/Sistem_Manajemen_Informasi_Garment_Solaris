@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert } from '../../components/ui';
 import { formatDate, formatNumber } from '../../lib/format';
 import { orderApi, type OrderSummary } from '../../lib/api/order';
@@ -11,7 +11,9 @@ import { Card, DataTable, PageHeader, PillTabs, useLoad } from './shared';
 // Tab "SPK" diisi C lewat prop spkTab (dan spkCount untuk angka di tab).
 
 export default function ApprovalPage({ spkTab, spkCount }: { spkTab?: ReactNode; spkCount?: number }) {
-  const [tab, setTab] = useState<'order' | 'spk'>('order');
+  // ?tab=spk dipakai tombol Tinjau di Beranda Pimpinan untuk langsung membuka tab SPK
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<'order' | 'spk'>(params.get('tab') === 'spk' ? 'spk' : 'order');
   const navigate = useNavigate();
   const location = useLocation();
   const flash = (location.state as { flash?: string } | null)?.flash ?? null;
