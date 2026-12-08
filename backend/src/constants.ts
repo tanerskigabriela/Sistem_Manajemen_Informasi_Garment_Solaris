@@ -10,6 +10,18 @@ export const ROLE = {
 
 export type RoleCode = (typeof ROLE)[keyof typeof ROLE];
 
+export const ACCESS_TYPE = {
+  RSI: 'RSI',
+  SMBD: 'SMBD',
+} as const;
+
+export type AccessType = (typeof ACCESS_TYPE)[keyof typeof ACCESS_TYPE];
+
+export const ACCESS_TYPE_LABEL: Record<AccessType, string> = {
+  RSI: 'Sistem Informasi Order & Produksi',
+  SMBD: 'Pengelolaan Basis Data',
+};
+
 export const ORDER_STATUS = {
   MENUNGGU_PERSETUJUAN: 'MENUNGGU_PERSETUJUAN',
   DISETUJUI: 'DISETUJUI',
@@ -183,6 +195,7 @@ export const ERROR_CODE = {
   AUTH_SESSION_TIMEOUT: 'ERR-AUTH-05',
   AUTH_ACCOUNT_LOCKED: 'ERR-AUTH-06',
   AUTH_MUST_CHANGE_PASSWORD: 'ERR-AUTH-07',
+  AUTH_ACCESS_DENIED: 'ERR-AUTH-08',
   USER_NOT_LOCKED: 'ERR-USR-01',
   USER_SELF_DEACTIVATE: 'ERR-USR-02',
   SESSION_NOT_FOUND: 'ERR-SES-01',
@@ -206,6 +219,8 @@ export const ERROR_MESSAGE: Record<SystemErrorCode, string> = {
     'Akun Anda terkunci setelah 5 kali gagal login. Hubungi Administrator.',
   [ERROR_CODE.AUTH_MUST_CHANGE_PASSWORD]:
     'Anda wajib mengganti password sementara sebelum melanjutkan.',
+  [ERROR_CODE.AUTH_ACCESS_DENIED]:
+  'Akun ini tidak memiliki akses ke jenis akses yang dipilih.',
   [ERROR_CODE.USER_NOT_LOCKED]: 'Akun ini tidak dalam status terkunci.',
   [ERROR_CODE.USER_SELF_DEACTIVATE]:
     'Anda tidak dapat menonaktifkan akun sendiri.',

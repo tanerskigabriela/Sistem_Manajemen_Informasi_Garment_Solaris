@@ -46,6 +46,7 @@ export interface ListUsersFilter {
   q?: string;
   role_code?: RoleCode;
   is_active?: boolean;
+  is_locked?: boolean;
 }
 
 export interface CreateUserRowParams {
@@ -147,6 +148,9 @@ export class UsersRepository extends BaseRepository<UserRecord> {
       if (filter.is_active !== undefined) {
         req.input('is_active', sql.Bit, filter.is_active ? 1 : 0);
       }
+      if (filter.is_locked !== undefined) {
+      req.input('is_locked', sql.Bit, filter.is_locked ? 1 : 0);
+      }
       return req;
     };
 
@@ -158,6 +162,9 @@ export class UsersRepository extends BaseRepository<UserRecord> {
     }
     if (filter.is_active !== undefined) {
       conditions.push('u.is_active = @is_active');
+    }
+    if (filter.is_locked !== undefined) {
+    conditions.push('u.is_locked = @is_locked');
     }
 
     const whereClause =
