@@ -14,9 +14,9 @@ export async function login(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const { username, password } = req.body as LoginInput;
+    const { username, password, access } = req.body as LoginInput;
     const meta = getRequestMeta(req);
-    const result = await authService.login(username, password, meta);
+    const result = await authService.login(username, password, access, meta);
 
     res.cookie(TOKEN_COOKIE_NAME, result.token, {
       httpOnly: true,

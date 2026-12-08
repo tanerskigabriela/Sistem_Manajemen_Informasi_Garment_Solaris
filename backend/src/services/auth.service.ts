@@ -1,11 +1,14 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import {
+  ACCESS_TYPE,
+  ACCESS_TYPE_LABEL,
   ACTION_TYPE,
   ERROR_CODE,
   ERROR_MESSAGE,
   ROLE,
   SESSION_END_REASON,
+  type AccessType,
   type RoleCode,
 } from '../constants';
 import {
@@ -161,6 +164,7 @@ export class AuthService extends BaseService {
   async login(
     username: string,
     password: string,
+    access: AccessType,
     meta: RequestMeta,
   ): Promise<LoginServiceResult> {
     const user = await this.repository.findByUsername(username);
@@ -222,7 +226,7 @@ export class AuthService extends BaseService {
       );
     }
 
-    // 4. Verifikasi bcrypt password
+    // 4a. Verifikasi bcrypt password
     const isPasswordValid = await bcrypt.compare(password, user.password_hash);
     if (!isPasswordValid) {
       const attempt = await this.runInTransaction((tx) =>
@@ -246,6 +250,31 @@ export class AuthService extends BaseService {
         401,
         ERROR_CODE.AUTH_INVALID_CREDENTIALS,
         ERROR_MESSAGE[ERROR_CODE.AUTH_INVALID_CREDENTIALS],
+      );
+    }
+
+    // 4b. Cek kecocokan role dengan jenis akses (KONTRAK Bagian 7, K-14)
+    const isSuperAdmin = user.role_code === ROLE.SUPERADMIN;
+    const accessMatches =
+      access === ACCESS_TYPE.SMBD ? isSuperAdmin : !isSuperAdmin;
+
+    if (!accessMatches) {
+      await this.runInTransaction((tx) =>
+        this.recordActivity(tx, {
+          user_id: user.id,
+          username: user.username,
+          action_type: ACTION_TYPE.AKSES_DITOLAK,
+          resource_type: 'app.users',
+          resource_id: user.id,
+          new_values: { access, role_code: user.role_code },
+          device: meta.device,
+          ip_address: meta.ip_address,
+        }),
+      );
+      throw new AppError(
+        403,
+        ERROR_CODE.AUTH_ACCESS_DENIED,
+        `Akun ini tidak memiliki akses ke ${ACCESS_TYPE_LABEL[access]}.`,
       );
     }
 

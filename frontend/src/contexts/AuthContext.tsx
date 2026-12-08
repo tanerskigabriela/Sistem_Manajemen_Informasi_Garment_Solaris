@@ -8,12 +8,16 @@ import {
   type ReactNode,
 } from 'react';
 import { http, setUnauthorizedHandler } from '../lib/http';
-import type { ApiSuccessResponse, AuthUser } from '../types/api.ts';
+import type { AccessType, ApiSuccessResponse, AuthUser } from '../types/api';
 
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
-  login: (username: string, password: string) => Promise<AuthUser>;
+  login: (
+    username: string,
+    password: string,
+    access?: AccessType,
+  ) => Promise<AuthUser>;
   logout: () => Promise<void>;
   refreshMe: () => Promise<AuthUser | null>;
 }
@@ -63,10 +67,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(
-    async (username: string, password: string): Promise<AuthUser> => {
+    async (
+      username: string,
+      password: string,
+      access: AccessType = 'RSI',
+    ): Promise<AuthUser> => {
       const res = await http.post<ApiSuccessResponse<AuthUser>>('/auth/login', {
         username,
         password,
+        access,
       });
       setUser(res.data.data);
       return res.data.data;

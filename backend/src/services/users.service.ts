@@ -40,6 +40,7 @@ export class UsersService extends BaseService {
       q: query.q,
       role_code: query.role_code,
       is_active: query.is_active,
+      is_locked: query.is_locked,
     });
 
     const last_page = Math.max(1, Math.ceil(total / query.per_page));

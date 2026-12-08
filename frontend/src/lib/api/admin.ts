@@ -1,11 +1,11 @@
-import { http } from '../http';
+import { http } from "../http";
 import type {
   ApiSuccessResponse,
   PaginationMeta,
   RoleCode,
-} from '../../types/api';
+} from "../../types/api";
 
-export type AssignableRoleCode = Exclude<RoleCode, 'SUPERADMIN'>;
+export type AssignableRoleCode = Exclude<RoleCode, "SUPERADMIN">;
 
 export interface UserRecord {
   id: string;
@@ -39,6 +39,7 @@ export interface ListUsersParams {
   q?: string;
   role_code?: RoleCode;
   is_active?: boolean;
+  is_locked?: boolean;
 }
 
 export interface CreateUserPayload {
@@ -131,7 +132,7 @@ export interface ListActivityLogsParams {
 export async function changePassword(
   payload: ChangePasswordPayload,
 ): Promise<void> {
-  await http.post<ApiSuccessResponse<null>>('/auth/change-password', payload);
+  await http.post<ApiSuccessResponse<null>>("/auth/change-password", payload);
 }
 
 export async function fetchUsers(
@@ -144,10 +145,13 @@ export async function fetchUsers(
   if (params.q && params.q.trim()) query.q = params.q.trim();
   if (params.role_code) query.role_code = params.role_code;
   if (params.is_active !== undefined) {
-    query.is_active = params.is_active ? 'true' : 'false';
+    query.is_active = params.is_active ? "true" : "false";
+  }
+  if (params.is_locked !== undefined) {
+    query.is_locked = params.is_locked ? "true" : "false";
   }
 
-  const res = await http.get<ApiSuccessResponse<UserRecord[]>>('/users', {
+  const res = await http.get<ApiSuccessResponse<UserRecord[]>>("/users", {
     params: query,
   });
 
@@ -166,7 +170,7 @@ export async function fetchAvailableEmployees(
   q?: string,
 ): Promise<AvailableEmployeeRecord[]> {
   const res = await http.get<ApiSuccessResponse<AvailableEmployeeRecord[]>>(
-    '/users/available-employees',
+    "/users/available-employees",
     {
       params: q && q.trim() ? { q: q.trim() } : undefined,
     },
@@ -178,7 +182,7 @@ export async function createUser(
   payload: CreateUserPayload,
 ): Promise<UserRecord> {
   const res = await http.post<ApiSuccessResponse<UserRecord>>(
-    '/users',
+    "/users",
     payload,
   );
   return res.data.data;
@@ -224,7 +228,7 @@ export async function fetchSessions(
   if (params.role_code) query.role_code = params.role_code;
 
   const res = await http.get<ApiSuccessResponse<ActiveSessionRecord[]>>(
-    '/sessions',
+    "/sessions",
     { params: query },
   );
 
@@ -251,7 +255,7 @@ export async function fetchNotifications(
     per_page: params.per_page ?? 20,
   };
   if (params.unread !== undefined) {
-    query.unread = params.unread ? 'true' : 'false';
+    query.unread = params.unread ? "true" : "false";
   }
   if (params.since) {
     query.since = params.since;
@@ -259,7 +263,7 @@ export async function fetchNotifications(
 
   const res = await http.get<
     ApiSuccessResponse<NotificationRecord[]> & { meta: NotificationListMeta }
-  >('/notifications', { params: query });
+  >("/notifications", { params: query });
 
   return {
     items: res.data.data,
@@ -275,7 +279,7 @@ export async function markNotificationRead(id: string): Promise<void> {
 
 export async function markAllNotificationsRead(): Promise<{ updated: number }> {
   const res = await http.patch<ApiSuccessResponse<{ updated: number }>>(
-    '/notifications/read-all',
+    "/notifications/read-all",
   );
   return res.data.data;
 }
@@ -298,7 +302,7 @@ export async function fetchActivityLogs(
   if (params.date_to) query.date_to = params.date_to;
 
   const res = await http.get<ApiSuccessResponse<ActivityLogRecord[]>>(
-    '/activity-logs',
+    "/activity-logs",
     { params: query },
   );
 
@@ -320,7 +324,7 @@ export interface PasswordResetRequestRecord {
   full_name: string;
   role_code: RoleCode;
   note: string | null;
-  status: 'MENUNGGU' | 'SELESAI';
+  status: "MENUNGGU" | "SELESAI";
   requested_at: string;
   handled_at: string | null;
 }
@@ -338,25 +342,25 @@ export async function requestPasswordReset(payload: {
   note?: string;
 }): Promise<string> {
   const res = await http.post<ApiSuccessResponse<null>>(
-    '/auth/password-reset-requests',
+    "/auth/password-reset-requests",
     payload,
   );
   return (
     res.data.message ??
-    'Permintaan telah dikirim ke Administrator Sistem. Hubungi Administrator untuk menerima password sementara.'
+    "Permintaan telah dikirim ke Administrator Sistem. Hubungi Administrator untuk menerima password sementara."
   );
 }
 
 export async function fetchPasswordResetRequests(params?: {
-  status?: 'MENUNGGU' | 'SELESAI';
+  status?: "MENUNGGU" | "SELESAI";
   page?: number;
   per_page?: number;
 }): Promise<{ items: PasswordResetRequestRecord[]; meta: PaginationMeta }> {
   const res = await http.get<ApiSuccessResponse<PasswordResetRequestRecord[]>>(
-    '/password-reset-requests',
+    "/password-reset-requests",
     {
       params: {
-        status: params?.status ?? 'MENUNGGU',
+        status: params?.status ?? "MENUNGGU",
         page: params?.page ?? 1,
         per_page: params?.per_page ?? 20,
       },
@@ -379,7 +383,7 @@ export async function fetchMyLoginHistory(params?: {
   per_page?: number;
 }): Promise<{ items: LoginHistoryRecord[]; meta: PaginationMeta }> {
   const res = await http.get<ApiSuccessResponse<LoginHistoryRecord[]>>(
-    '/me/login-history',
+    "/me/login-history",
     {
       params: {
         days: params?.days ?? 30,
