@@ -438,7 +438,7 @@ export const orderApi = {
   readyToShip: (orderId: string) => get<ReadyToShip>(`/orders/${orderId}/ready-to-ship`),
   shipments: (params: { page?: number; q?: string }) => getPaged<ShipmentRow>('/shipments', clean(params)),
   createShipment: (body: NewShipmentInput) => post<{ id: string; delivery_note_no: string }>('/shipments', body),
-  shipmentHistory: (params: { view: 'ORDER' | 'BUYER'; order_id?: string; buyer_id?: string }) =>
+  shipmentHistory: (params: { view?: 'ORDER' | 'BUYER'; order_id?: string; buyer_id?: string }) =>
     get<ShipmentHistory>('/shipments/history', clean(params)),
   deliveryNote: (id: string) => get<DeliveryNote>(`/shipments/${id}/delivery-note`),
 
