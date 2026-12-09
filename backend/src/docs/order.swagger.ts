@@ -397,13 +397,14 @@ export const orderSwaggerPaths = {
     get: {
       tags: ["Shipment"],
       summary:
-        "Riwayat pengiriman per order atau per buyer + sisa kiriman (PPIC, PIMPINAN)",
+        "Riwayat pengiriman semua order, per order, atau per buyer + sisa kiriman (PPIC, PIMPINAN)",
       parameters: [
         {
           name: "view",
           in: "query",
-          required: true,
+          required: false,
           schema: { type: "string", enum: ["ORDER", "BUYER"] },
+          description: "Kosong = semua pengiriman (T-15)",
         },
         {
           name: "order_id",

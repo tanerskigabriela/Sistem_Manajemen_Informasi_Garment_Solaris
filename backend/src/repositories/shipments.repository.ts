@@ -228,16 +228,16 @@ export class ShipmentRepository extends BaseRepository<ShipmentRow> {
     return result.recordset[0] ?? null;
   }
 
-  // Riwayat pengiriman per order atau per buyer (FSD 2.16), dibaca dari v_shipment_history.
+  // Riwayat pengiriman semua order, per order, atau per buyer (FSD 2.16, T-15), dibaca dari v_shipment_history.
   // Sisa kiriman hanya untuk order yang masih berjalan atau sudah selesai (bukan ditolak/ditarik/dibatalkan).
   async history(query: ShipmentHistoryQuery): Promise<{ shipments: ShipmentHistoryRow[]; remaining: RemainingRow[] }> {
     const pool = await this.getPool();
     const request = pool.request();
-    let orderFilter: string;
+    let orderFilter = '1 = 1'; // T-15: tanpa filter = semua order
     if (query.view === 'ORDER') {
       request.input('order_id', sql.UniqueIdentifier, query.order_id);
       orderFilter = 'o.id = @order_id';
-    } else {
+    } else if (query.view === 'BUYER') {
       request.input('buyer_id', sql.UniqueIdentifier, query.buyer_id);
       orderFilter = 'o.buyer_id = @buyer_id';
     }
