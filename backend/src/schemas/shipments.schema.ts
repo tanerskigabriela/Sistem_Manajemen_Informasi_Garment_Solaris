@@ -56,10 +56,11 @@ export const listShipmentsQuery = z
     message: MSG.DATE_RANGE,
   });
 
-// FSD 2.16 Riwayat Pengiriman (SCR-18): per order atau per buyer, kata kunci wajib (ERR-VAL-01)
+// FSD 2.16 Riwayat Pengiriman (SCR-18). KONTRAK 14.5 (T-15): view, order_id, buyer_id opsional.
+// Tanpa view = semua pengiriman. Bila view diisi, kata kuncinya tetap wajib (ERR-VAL-01).
 export const shipmentHistoryQuery = z
   .object({
-    view: z.enum(['ORDER', 'BUYER'], { errorMap: () => ({ message: 'Pilih Per Order atau Per Buyer.' }) }),
+    view: z.enum(['ORDER', 'BUYER'], { errorMap: () => ({ message: 'Pilih Per Order atau Per Buyer.' }) }).optional(),
     order_id: z.string().uuid('Format ID tidak valid.').optional(),
     buyer_id: z.string().uuid('Format ID tidak valid.').optional(),
   })

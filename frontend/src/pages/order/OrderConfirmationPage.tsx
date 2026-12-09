@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import logoSolaris from '../../assets/logo-solaris.png';
+import { COMPANY } from '../../lib/company';
 import { Alert, Badge, Button, PageHeader } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatCurrency, formatDate, formatDateTime, formatNumber, formatPercent, formatStatus } from '../../lib/format';
@@ -9,12 +10,6 @@ import { sortSizes, useLoad } from './shared';
 // SCR-27 Konfirmasi Order (KONTRAK 15.7, K-16). Dokumen satu halaman A4 untuk buyer:
 // dicetak / disimpan PDF lewat window.print(), lalu dikirim lewat tautan WhatsApp click to chat.
 // PDF dilampirkan manual oleh pengguna, karena tautan wa.me tidak bisa membawa file.
-
-const COMPANY = {
-  name: 'PT Solaris Eternal Apparels',
-  address: 'Jl. Mr. Sartono No.66, Mojosongo, Kec. Jebres, Kota Surakarta, Jawa Tengah 57128',
-  phone: '+62 271 854495',
-};
 
 // KONTRAK 15.7 nomor 3: isi pesan otomatis
 function buildMessage(c: OrderConfirmation, senderName: string): string {
