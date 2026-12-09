@@ -20,12 +20,22 @@ export function useProductionOrders() {
 
 export const orderLabel = (o: OrderSummary) => `${o.order_code} · ${o.buyer_code}`;
 
-/** SPK yang sudah disetujui, untuk dropdown SCR-12 dan SCR-13. */
+/** Status order final: progres dan hasil QC tidak boleh dicatat lagi (RB-23, KONTRAK 14.5). */
+const FINAL_ORDER_STATUSES = ['DIBATALKAN', 'DITOLAK', 'DITARIK'];
+
+/**
+ * SPK yang sudah disetujui, untuk dropdown SCR-12 dan SCR-13.
+ * SPK dari order yang sudah final tidak ditampilkan (KONTRAK 14.5: "SPK dari order tersebut tidak muncul
+ * di pilihan Progres Harian dan Hasil QC").
+ */
 export function useApprovedSpk() {
-  return useLoad(() => produksiApi.spkList({ status: 'DISETUJUI' }), []);
+  return useLoad(async () => {
+    const res = await produksiApi.spkList({ status: 'DISETUJUI' });
+    return { ...res, rows: res.rows.filter((s) => !FINAL_ORDER_STATUSES.includes(s.order_status)) };
+  }, []);
 }
 
-export const spkLabel = (s: SpkRow) => `${s.spk_no} · ${s.order_code} · ${s.item_code}`;
+export const spkLabel = (s: SpkRow) => `${s.spk_no} · ${s.order_code} – ${s.item_code} ${s.color}`;
 
 /** Mengubah angka dari input (string) menjadi number; kosong = NaN. */
 export function toNumber(value: string): number {
