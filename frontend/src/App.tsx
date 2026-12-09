@@ -33,6 +33,8 @@ import QcPage from './pages/produksi/QcPage';
 import { PersetujuanPage } from './pages/produksi/SpkApprovalTab';
 import SpkPage from './pages/produksi/SpkPage';
 import SupplierPage from './pages/produksi/SupplierPage';
+import PublicAboutPage from './pages/publik/PublicAboutPage';
+import PublicHomePage from './pages/publik/PublicHomePage';
 
 export default function App() {
   return (
@@ -40,6 +42,9 @@ export default function App() {
       <AuthProvider>
         <Routes>
           {/* Publik — SCR-01 & SCR-19 */}
+          {/* Beranda dan Tentang publik sebelum login (KONTRAK K-18, 15.8, SCR-28) */}
+          <Route path="/" element={<PublicHomePage />} />
+          <Route path="/tentang" element={<PublicAboutPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/lupa-password" element={<ForgotPasswordPage />} />
 
@@ -154,7 +159,6 @@ export default function App() {
           </Route>
 
           {/* Fallback */}
-          <Route path="/" element={<Navigate to="/beranda" replace />} />
           <Route path="*" element={<Navigate to="/beranda" replace />} />
         </Routes>
       </AuthProvider>
