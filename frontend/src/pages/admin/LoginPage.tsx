@@ -1,10 +1,12 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { LoginModal } from '../../components/auth/LoginModal';
 import { useAuth } from '../../contexts/AuthContext';
+import PublicHomePage from '../publik/PublicHomePage';
 
 export default function LoginPage() {
   const { user, loading } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const fromPath = (location.state as { from?: { pathname?: string } } | null)
     ?.from?.pathname;
 
@@ -18,8 +20,13 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-charcoal">
-      <LoginModal open redirectTo={fromPath} />
-    </div>
+    <>
+      <PublicHomePage />
+      <LoginModal
+        open
+        redirectTo={fromPath}
+        onClose={() => navigate('/', { replace: true })}
+      />
+    </>
   );
 }
