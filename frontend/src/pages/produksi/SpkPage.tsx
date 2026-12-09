@@ -139,7 +139,8 @@ function SubmitSpkForm({ initialOrderId, onDone }: { initialOrderId: string; onD
       setSizes([]);
       return;
     }
-    const bySize = new Map(style.sizes.map((z) => [z.size, z.qty - z.cancelled_qty]));
+    // Ukuran yang sudah dibatalkan penuh (sisa 0) tidak ikut SPK; sp_submit_spk tidak mewajibkan semua ukuran
+    const bySize = new Map(style.sizes.filter((z) => z.qty - z.cancelled_qty > 0).map((z) => [z.size, z.qty - z.cancelled_qty]));
     setSizes(
       sortSizes([...bySize.keys()]).map((size) => {
         const remaining = bySize.get(size) ?? 0;
@@ -275,7 +276,9 @@ function SubmitSpkForm({ initialOrderId, onDone }: { initialOrderId: string; onD
           <span className="font-normal text-ink-muted">(terisi otomatis dari order: jumlah − batal; boleh diubah)</span>
         </p>
         {sizes.length === 0 ? (
-          <p className="border border-line bg-zebra px-3 py-2 text-sm text-ink-muted">Pilih style untuk mengisi jumlah per ukuran.</p>
+          <p className="border border-line bg-zebra px-3 py-2 text-sm text-ink-muted">
+            {style ? 'Semua ukuran style ini sudah dibatalkan, tidak ada yang bisa dibuatkan SPK.' : 'Pilih style untuk mengisi jumlah per ukuran.'}
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-[13.5px]">
