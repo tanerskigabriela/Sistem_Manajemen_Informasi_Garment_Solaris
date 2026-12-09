@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Badge, Button, Input, Select } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatDate, formatNumber } from '../../lib/format';
@@ -13,7 +13,7 @@ import { Card, DataTable, PageHeader, sortSizes, today, useLoad } from './shared
 
 type Style = ReadyToShip['styles'][number];
 
-const cell = 'w-16 rounded-md border border-line-strong bg-surface px-2 py-1 text-center text-sm disabled:bg-surface-muted';
+const cell = 'w-16 border border-line-strong bg-surface px-2 py-1 text-center text-sm disabled:bg-surface-muted';
 
 export default function ShipmentPage() {
   const { user } = useAuth();
@@ -26,7 +26,9 @@ export default function ShipmentPage() {
     [canCreate],
   );
 
-  const [orderId, setOrderId] = useState('');
+  // `?order={id}` dari tombol Kirim di Beranda PPIC langsung memilih order itu (KONTRAK 15.4)
+  const [params] = useSearchParams();
+  const [orderId, setOrderId] = useState(() => params.get('order') ?? '');
   const [ready, setReady] = useState<ReadyToShip | null>(null);
   const [expeditions, setExpeditions] = useState<Expedition[]>([]);
   const [form, setForm] = useState({ ship_date: today(), expedition_id: '', destination_address: '', package_count: '' });

@@ -28,9 +28,15 @@ const FACILITIES = [
   { value: '6 tahap', label: 'Tahap produksi, masing-masing diperiksa QC kecuali Packing' },
 ];
 
-export default function PublicHomePage({ initialLoginOpen = false }: { initialLoginOpen?: boolean }) {
+export default function PublicHomePage({
+  initialLoginOpen = false,
+  loginRedirectTo,
+}: {
+  initialLoginOpen?: boolean;
+  loginRedirectTo?: string;
+}) {
   return (
-    <PublicLayout active="home" initialLoginOpen={initialLoginOpen}>
+    <PublicLayout active="home" initialLoginOpen={initialLoginOpen} loginRedirectTo={loginRedirectTo}>
       {(openLogin) => (
         <>
           {/* Pembuka */}

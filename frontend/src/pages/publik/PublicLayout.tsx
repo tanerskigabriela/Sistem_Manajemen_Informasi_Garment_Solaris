@@ -36,10 +36,13 @@ function Brand({ dark = false }: { dark?: boolean }) {
 export function PublicLayout({
   active,
   initialLoginOpen = false,
+  loginRedirectTo,
   children,
 }: {
   active: 'home' | 'about';
   initialLoginOpen?: boolean;
+  /** Halaman tujuan setelah login berhasil (dari /login saat sesi habis); kosong = beranda sesuai role */
+  loginRedirectTo?: string;
   children: (openLogin: () => void) => ReactNode;
 }) {
   const { user } = useAuth();
@@ -118,7 +121,7 @@ export function PublicLayout({
         </div>
       </footer>
 
-      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} />
+      <LoginModal open={loginOpen} onClose={() => setLoginOpen(false)} redirectTo={loginRedirectTo} />
     </div>
   );
 }
