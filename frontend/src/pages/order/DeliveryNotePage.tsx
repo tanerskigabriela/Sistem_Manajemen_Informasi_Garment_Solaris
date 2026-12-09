@@ -1,5 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
+import logoSolaris from '../../assets/logo-solaris.png';
 import { Alert, Button } from '../../components/ui';
+import { COMPANY } from '../../lib/company';
 import { formatDate, formatNumber } from '../../lib/format';
 import { orderApi, type DeliveryNote } from '../../lib/api/order';
 import { sortSizes, useLoad } from './shared';
@@ -45,15 +47,20 @@ export default function DeliveryNotePage() {
         ← Kembali ke Pengiriman
       </Link>
 
-      <div className="mx-auto max-w-4xl rounded-xl border border-line bg-surface p-8 text-sm text-ink shadow-md print:border-0 print:p-0 print:shadow-none">
+      <div className="mx-auto max-w-4xl border border-line bg-surface p-8 text-sm text-ink shadow-sm print:border-0 print:p-0 print:shadow-none">
         {/* 1. Kop surat */}
-        <div className="flex items-start justify-between border-b-2 border-ink pb-3">
-          <div>
-            <p className="text-2xl font-bold">{n.factory_name}</p>
-            <p className="text-ink-muted">{n.factory_city}</p>
+        {/* Kop: logo, nama, alamat, dan telepon resmi perusahaan (KONTRAK 15.8) */}
+        <div className="flex items-start justify-between gap-6 border-b-2 border-ink pb-3">
+          <div className="flex items-center gap-3">
+            <img src={logoSolaris} alt="" className="h-12 w-12" />
+            <div>
+              <p className="text-xl font-bold">{COMPANY.name}</p>
+              <p className="text-xs text-ink-muted">{COMPANY.address}</p>
+              <p className="text-xs text-ink-muted">Telp. {COMPANY.phone}</p>
+            </div>
           </div>
           <div className="text-right">
-            <p className="text-2xl font-bold">SURAT JALAN</p>
+            <p className="text-xl font-bold tracking-wide">SURAT JALAN</p>
             <p className="font-semibold">No. {n.delivery_note_no}</p>
           </div>
         </div>
@@ -70,7 +77,7 @@ export default function DeliveryNotePage() {
 
         {/* 3. Daftar barang */}
         <table className="mt-6 w-full text-sm">
-          <thead className="bg-brand-soft text-xs font-semibold">
+          <thead className="border-b border-ink text-xs font-semibold">
             <tr>
               <th className="px-2 py-2.5 text-left">No</th>
               <th className="px-2 py-2.5 text-left">Kode barang</th>
