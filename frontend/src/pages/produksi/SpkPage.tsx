@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Alert, Badge, Button, Checkbox, Input, Select } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { orderApi } from '../../lib/api/order';
@@ -9,40 +10,61 @@ import { MSG_POSITIVE_NUMBER, MSG_REQUIRED, mustBeChecked, positiveNumber, requi
 import { Card, DataTable, PageHeader, sortSizes, useLoad, type Col } from '../order/shared';
 import { integerNumber, orderLabel, toNumber, useProductionOrders } from './common';
 
-// SCR-11 Surat Perintah Kerja (FSD-2.10, mockup Gambar 3.11).
-// PPIC: form Ajukan SPK + daftar semua SPK.
-// Pimpinan: daftar semua SPK (persetujuan di SCR-08). Supervisor dan QC: hanya SPK Disetujui (RB-35).
+// SCR-11 Surat Perintah Kerja (FSD-2.10, KONTRAK 15.5).
+// PPIC: form Ajukan SPK + daftar semua SPK. `/spk?order={id}` membuka form dengan order terpilih (KONTRAK 15.4).
+// Supervisor dan QC: menu "SPK Disetujui", hanya lihat, dengan filter Order dan Lini (KONTRAK 15.3, 14.5).
+
+const styleText = (s: SpkRow) => `${s.item_code} · ${s.item_name} · ${s.color}`;
 
 export default function SpkPage() {
   const { user } = useAuth();
   const isPpic = user?.role_code === 'PPIC';
   const onlyApproved = user?.role_code === 'SPV' || user?.role_code === 'QC';
+  const [params] = useSearchParams();
 
-  const list = useLoad(() => produksiApi.spkList(), []);
+  const [orderFilter, setOrderFilter] = useState('');
+  const [lineFilter, setLineFilter] = useState('');
+  const list = useLoad(
+    () => produksiApi.spkList({ order_id: orderFilter || undefined, line_id: lineFilter || undefined }),
+    [orderFilter, lineFilter],
+  );
+  // Pilihan filter diambil dari semua SPK yang boleh dilihat (Supervisor/QC tidak punya akses daftar lini)
+  const all = useLoad(() => (onlyApproved ? produksiApi.spkList() : Promise.resolve({ rows: [] as SpkRow[] })), [onlyApproved]);
+  const filterOptions = useMemo(() => {
+    const rows = all.data?.rows ?? [];
+    const orders = new Map(rows.map((r) => [r.order_id, r.order_code]));
+    const lines = new Map(rows.map((r) => [r.line_id, r.line_name]));
+    return {
+      orders: [...orders].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label })),
+      lines: [...lines].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label })),
+    };
+  }, [all.data]);
+
   const [flash, setFlash] = useState<string | null>(null);
+  const rows = list.data?.rows ?? [];
 
   const columns: Col<SpkRow>[] = [
     { key: 'no', header: 'Nomor SPK', render: (s) => <span className="font-semibold">{s.spk_no}</span> },
     { key: 'order', header: 'Order', render: (s) => s.order_code },
-    { key: 'style', header: 'Style', render: (s) => `${s.item_code} · ${s.color}` },
+    { key: 'style', header: 'Style', render: styleText },
     { key: 'lini', header: 'Lini', render: (s) => s.line_name },
     { key: 'jumlah', header: 'Jumlah', align: 'right', render: (s) => formatNumber(s.total_qty) },
     { key: 'target', header: 'Target', render: (s) => formatDate(s.target_date) },
-    { key: 'status', header: 'Status', render: (s) => <Badge status={s.status} /> },
+    ...(onlyApproved ? [] : [{ key: 'status', header: 'Status', render: (s: SpkRow) => <Badge status={s.status} /> }]),
   ];
 
   return (
     <div>
       <PageHeader
-        code="SCR-11"
-        title={onlyApproved ? 'SPK Disetujui' : 'Surat Perintah Kerja (SPK)'}
-        subtitle="Satu SPK untuk satu style"
+        title={onlyApproved ? 'SPK Disetujui' : 'Surat Perintah Kerja'}
+        subtitle={onlyApproved ? 'SPK yang sudah boleh dikerjakan (hanya lihat)' : 'Ajukan SPK per style; Pimpinan yang menyetujui'}
       />
 
       {flash && <Alert className="mb-4" variant="success" message={flash} onClose={() => setFlash(null)} />}
 
       {isPpic && (
         <SubmitSpkForm
+          initialOrderId={params.get('order') ?? ''}
           onDone={async (message) => {
             setFlash(message);
             await list.reload();
@@ -50,29 +72,50 @@ export default function SpkPage() {
         />
       )}
 
-      {/* 6. Daftar SPK */}
-      <Card title="Daftar SPK">
+      {onlyApproved && (
+        <div className="mb-4 flex flex-wrap items-end gap-4">
+          <Select
+            label="Order"
+            containerClassName="w-56"
+            value={orderFilter}
+            onChange={(e) => setOrderFilter(e.target.value)}
+            options={[{ value: '', label: 'Semua order' }, ...filterOptions.orders]}
+          />
+          <Select
+            label="Lini"
+            containerClassName="w-48"
+            value={lineFilter}
+            onChange={(e) => setLineFilter(e.target.value)}
+            options={[{ value: '', label: 'Semua lini' }, ...filterOptions.lines]}
+          />
+        </div>
+      )}
+
+      <Card title={onlyApproved ? undefined : 'Daftar SPK'}>
         <DataTable
           columns={columns}
-          rows={list.data?.rows ?? []}
+          rows={rows}
           rowKey={(s) => s.spk_id}
           loading={list.loading}
           error={list.error}
           onRetry={list.reload}
           emptyMessage={onlyApproved ? 'Belum ada SPK yang disetujui.' : 'Belum ada SPK.'}
         />
+        {!list.loading && !list.error && (
+          <p className="mt-3 text-[12.5px] text-ink-muted">Menampilkan {formatNumber(rows.length)} data</p>
+        )}
       </Card>
     </div>
   );
 }
 
-function SubmitSpkForm({ onDone }: { onDone: (message: string) => Promise<void> }) {
+function SubmitSpkForm({ initialOrderId, onDone }: { initialOrderId: string; onDone: (message: string) => Promise<void> }) {
   const orders = useProductionOrders();
-  const [orderId, setOrderId] = useState('');
+  const [orderId, setOrderId] = useState(initialOrderId);
   const [styleId, setStyleId] = useState('');
   const [lineId, setLineId] = useState('');
   const [targetDate, setTargetDate] = useState('');
-  const [sizes, setSizes] = useState<{ size: string; qty: string }[]>([]);
+  const [sizes, setSizes] = useState<{ size: string; qty: string; remaining: number }[]>([]);
   const [confirmed, setConfirmed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -90,14 +133,19 @@ function SubmitSpkForm({ onDone }: { onDone: (message: string) => Promise<void> 
   const details = order.data?.details ?? [];
   const style = details.find((d) => d.id === styleId);
 
-  // Jumlah per ukuran terisi awal dari jumlah style di order (FSD-2.10 Step 1)
+  // T-08: jumlah per ukuran terisi otomatis dari order (qty − cancelled_qty) dan boleh diubah PPIC
   useEffect(() => {
     if (!style) {
       setSizes([]);
       return;
     }
     const bySize = new Map(style.sizes.map((z) => [z.size, z.qty - z.cancelled_qty]));
-    setSizes(sortSizes([...bySize.keys()]).map((size) => ({ size, qty: String(bySize.get(size) ?? 0) })));
+    setSizes(
+      sortSizes([...bySize.keys()]).map((size) => {
+        const remaining = bySize.get(size) ?? 0;
+        return { size, qty: String(remaining), remaining };
+      }),
+    );
   }, [style]);
 
   useEffect(() => {
@@ -124,12 +172,14 @@ function SubmitSpkForm({ onDone }: { onDone: (message: string) => Promise<void> 
         materials_complete_confirmed: [mustBeChecked()],
       },
     );
-    // Jumlah per ukuran: setiap baris wajib diisi, bilangan bulat, dan lebih dari 0.
+    // Jumlah per ukuran: wajib, bilangan bulat, > 0, dan tidak melebihi sisa order ukuran itu (KONTRAK 14.5)
     const sizeRule = [required(), positiveNumber(), integerNumber(MSG_POSITIVE_NUMBER)];
     if (sizes.length === 0) e.sizes = MSG_REQUIRED;
     else {
       const bad = sizes.map((s) => validateForm({ qty: s.qty }, { qty: sizeRule }).qty).find(Boolean);
+      const over = sizes.find((s) => toNumber(s.qty) > s.remaining);
       if (bad) e.sizes = bad;
+      else if (over) e.sizes = `Jumlah ukuran ${over.size} melebihi sisa order (${formatNumber(over.remaining)}).`;
     }
     const parsed = sizes.map((s) => ({ size: s.size, qty: toNumber(s.qty) }));
     setErrors(e);
@@ -151,8 +201,9 @@ function SubmitSpkForm({ onDone }: { onDone: (message: string) => Promise<void> 
       const api = parseApiError(err);
       setFormError(api.message);
       const fe = toFieldErrorMap(api.errors);
-      // field "sizes.0.qty" dari backend ditampilkan di bawah kolom jumlah per ukuran
-      if (Object.keys(fe).some((k) => k.startsWith('sizes'))) fe.sizes = MSG_POSITIVE_NUMBER;
+      // Pesan field "sizes" / "sizes.0.qty" dari backend ditampilkan di bawah tabel jumlah per ukuran
+      const sizeMsg = Object.entries(fe).find(([k]) => k.startsWith('sizes'))?.[1];
+      if (sizeMsg) fe.sizes = sizeMsg;
       setErrors(fe);
     } finally {
       setSaving(false);
@@ -160,14 +211,14 @@ function SubmitSpkForm({ onDone }: { onDone: (message: string) => Promise<void> 
   }
 
   const total = sizes.reduce((a, s) => a + (Number(s.qty) || 0), 0);
+  const cell = 'border-b border-line-table px-3 py-2.5 text-right';
 
   return (
     <Card title="Ajukan SPK" className="mb-5">
       {formError && <Alert className="mb-4" variant="danger" message={formError} />}
       {orders.error && <Alert className="mb-4" variant="danger" title="Gagal memuat order" message={orders.error} onRetry={orders.reload} />}
 
-      <div className="grid gap-4 md:grid-cols-[1fr_1.3fr_0.9fr]">
-        {/* 1. Order */}
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Select
           label="Order"
           required
@@ -181,7 +232,6 @@ function SubmitSpkForm({ onDone }: { onDone: (message: string) => Promise<void> 
           error={errors.order}
           hint="Hanya order berstatus Disetujui atau Dalam Produksi."
         />
-        {/* 2. Style + status bahan */}
         <Select
           label="Style"
           required
@@ -198,37 +248,7 @@ function SubmitSpkForm({ onDone }: { onDone: (message: string) => Promise<void> 
           })}
           error={errors.order_detail_id}
         />
-        {/* 4. Target selesai */}
         <Input label="Target selesai" required type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} error={errors.target_date} />
-      </div>
-
-      <div className="mt-4 grid gap-4 md:grid-cols-[2.3fr_0.9fr]">
-        {/* 3. Jumlah per ukuran */}
-        <div className="space-y-1.5">
-          <p className="text-[13px] font-bold text-ink">
-            Jumlah per ukuran<span className="ml-0.5 text-danger">*</span>
-          </p>
-          {sizes.length === 0 ? (
-            <p className="rounded-lg border border-line bg-zebra px-3 py-2 text-sm text-ink-muted">Pilih style untuk mengisi jumlah per ukuran.</p>
-          ) : (
-            <div className="flex flex-wrap items-end gap-3">
-              {sizes.map((s, i) => (
-                <Input
-                  key={s.size}
-                  label={s.size}
-                  type="number"
-                  min={1}
-                  containerClassName="w-24"
-                  value={s.qty}
-                  onChange={(e) => setSizes((all) => all.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))}
-                />
-              ))}
-              <p className="pb-2 text-sm text-ink-muted">Total {formatNumber(total)} pcs</p>
-            </div>
-          )}
-          {errors.sizes && <p className="text-xs font-medium text-danger">{errors.sizes}</p>}
-        </div>
-        {/* Lini produksi (KONTRAK v2: spk.line_id) */}
         <Select
           label="Lini produksi"
           required
@@ -239,18 +259,65 @@ function SubmitSpkForm({ onDone }: { onDone: (message: string) => Promise<void> 
           options={(lines.data ?? []).map((l) => ({ value: l.id, label: `${l.line_name} · ${l.supervisor_name}` }))}
           error={errors.line_id}
         />
+        <div className="border border-line bg-strip px-3 py-2.5 md:col-span-2 xl:col-span-4">
+          <Checkbox
+            label="Bahan baku style ini sudah lengkap. Setelah SPK diajukan, data bahan style tidak dapat ditambah atau diubah."
+            checked={confirmed}
+            onChange={(e) => setConfirmed(e.target.checked)}
+            error={errors.materials_complete_confirmed}
+          />
+        </div>
       </div>
 
-      <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        {/* 7. Pernyataan bahan lengkap */}
-        <Checkbox
-          label="Bahan baku style ini sudah lengkap. Setelah SPK diajukan, data bahan style tidak dapat ditambah atau diubah."
-          checked={confirmed}
-          onChange={(e) => setConfirmed(e.target.checked)}
-          error={errors.materials_complete_confirmed}
-        />
-        {/* 5. Ajukan SPK */}
-        <Button className="shrink-0 px-8" loading={saving} onClick={submit}>
+      <div className="mt-4">
+        <p className="mb-1.5 text-[12.5px] font-semibold text-ink">
+          Jumlah per ukuran<span className="ml-0.5 text-danger">*</span>{' '}
+          <span className="font-normal text-ink-muted">(terisi otomatis dari order: jumlah − batal; boleh diubah)</span>
+        </p>
+        {sizes.length === 0 ? (
+          <p className="border border-line bg-zebra px-3 py-2 text-sm text-ink-muted">Pilih style untuk mengisi jumlah per ukuran.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-[13.5px]">
+              <thead>
+                <tr className="text-[12px] text-ink-muted">
+                  <th className="border-b border-line px-3 py-2.5 text-left font-bold">Ukuran</th>
+                  {sizes.map((s) => (
+                    <th key={s.size} className="border-b border-line px-3 py-2.5 text-right font-bold">
+                      {s.size}
+                    </th>
+                  ))}
+                  <th className="border-b border-line px-3 py-2.5 text-right font-bold">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="border-b border-line-table px-3 py-2.5 text-left">Jumlah</td>
+                  {sizes.map((s, i) => (
+                    <td key={s.size} className={cell}>
+                      <input
+                        type="number"
+                        min={1}
+                        max={s.remaining}
+                        aria-label={`Jumlah ukuran ${s.size}`}
+                        className="w-20 border border-line bg-surface px-2 py-1 text-right focus:border-brand focus:outline-none"
+                        value={s.qty}
+                        onChange={(e) => setSizes((all) => all.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))}
+                      />
+                      <span className="mt-0.5 block text-[11px] text-ink-muted">maks {formatNumber(s.remaining)}</span>
+                    </td>
+                  ))}
+                  <td className={`${cell} font-semibold`}>{formatNumber(total)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
+        {errors.sizes && <p className="mt-1 text-xs font-medium text-danger">{errors.sizes}</p>}
+      </div>
+
+      <div className="mt-4 flex justify-end">
+        <Button className="px-6" loading={saving} onClick={submit}>
           Ajukan SPK
         </Button>
       </div>

@@ -29,46 +29,57 @@ export default function SpkApprovalTab({ list }: { list: PendingList }) {
   const rows = list.data?.rows ?? [];
   const current = selected && rows.some((r) => r.spk_id === selected.spk_id) ? selected : null;
 
+  // KONTRAK 15.5 Persetujuan tab SPK: tabel SPK menunggu, lalu rincian ukuran dan keputusan di bawahnya
   return (
     <>
       {flash && <Alert className="mb-4" variant="success" message={flash} onClose={() => setFlash(null)} />}
-      <div className="grid gap-5 lg:grid-cols-2">
-        {/* Daftar SPK menunggu persetujuan */}
-        <Card className="self-start">
-          <DataTable
-            columns={[
-              { key: 'no', header: 'Nomor SPK', render: (s: SpkRow) => s.spk_no },
-              { key: 'style', header: 'Style', render: (s: SpkRow) => s.item_code },
-              { key: 'target', header: 'Target', render: (s: SpkRow) => formatDate(s.target_date) },
-            ]}
-            rows={rows}
-            rowKey={(s) => s.spk_id}
-            selectedKey={current?.spk_id}
-            onRowClick={setSelected}
-            loading={list.loading}
-            error={list.error}
-            onRetry={list.reload}
-            emptyMessage="Tidak ada SPK yang menunggu persetujuan."
+      <Card className="mb-5">
+        <DataTable
+          columns={[
+            { key: 'no', header: 'Nomor SPK', render: (s: SpkRow) => <span className="font-semibold">{s.spk_no}</span> },
+            { key: 'order', header: 'Order', render: (s: SpkRow) => s.order_code },
+            { key: 'style', header: 'Style', render: (s: SpkRow) => `${s.item_code} · ${s.item_name} · ${s.color}` },
+            { key: 'lini', header: 'Lini', render: (s: SpkRow) => s.line_name },
+            { key: 'target', header: 'Target', render: (s: SpkRow) => formatDate(s.target_date) },
+            { key: 'jumlah', header: 'Jumlah', align: 'right', render: (s: SpkRow) => formatNumber(s.total_qty) },
+            {
+              key: 'aksi',
+              header: '',
+              align: 'right',
+              render: (s: SpkRow) => (
+                <Button size="sm" variant={current?.spk_id === s.spk_id ? 'primary' : 'secondary'} onClick={() => setSelected(s)}>
+                  Tinjau
+                </Button>
+              ),
+            },
+          ]}
+          rows={rows}
+          rowKey={(s) => s.spk_id}
+          selectedKey={current?.spk_id}
+          loading={list.loading}
+          error={list.error}
+          onRetry={list.reload}
+          emptyMessage="Tidak ada SPK yang menunggu persetujuan."
+        />
+      </Card>
+
+      {current ? (
+        <Card title={`${current.spk_no} — rincian ukuran`}>
+          <SpkDecisionPanel
+            key={current.spk_id}
+            row={current}
+            onDone={async (message) => {
+              setFlash(message);
+              setSelected(null);
+              await list.reload();
+            }}
           />
         </Card>
-
-        {/* Detail + keputusan */}
-        <Card className="self-start">
-          {current ? (
-            <SpkDecisionPanel
-              key={current.spk_id}
-              row={current}
-              onDone={async (message) => {
-                setFlash(message);
-                setSelected(null);
-                await list.reload();
-              }}
-            />
-          ) : (
-            <p className="py-10 text-center text-sm text-ink-muted">Pilih SPK di daftar untuk melihat detail dan memberi keputusan.</p>
-          )}
-        </Card>
-      </div>
+      ) : (
+        rows.length > 0 && (
+          <p className="text-center text-sm text-ink-muted">Klik Tinjau pada SPK untuk melihat rincian ukuran dan memberi keputusan.</p>
+        )
+      )}
     </>
   );
 }
@@ -118,39 +129,61 @@ function SpkDecisionPanel({ row, onDone }: { row: SpkRow; onDone: (message: stri
 
   const sizeOrder = sortSizes(d.sizes.map((z) => z.size));
   const sizes = sizeOrder.map((s) => d.sizes.find((z) => z.size === s)!);
+  const th = 'border-b border-line px-3 py-2.5 text-right text-[12px] font-bold text-ink-muted';
+  const td = 'border-b border-line-table px-3 py-2.5 text-right';
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-xl font-semibold text-ink">
-          {d.spk_no} · {d.order_code} · {d.item_code}
-        </h2>
-        <p className="mt-1 text-xs text-ink-muted">
-          {d.item_name} · {d.color} · {d.line_name} · target {formatDate(d.target_date)} · diajukan oleh {d.created_by_name}
-        </p>
-      </div>
+      <p className="text-[12.5px] text-ink-muted">
+        {d.order_code} · {d.item_code} {d.item_name} · {d.color} · {d.line_name} · target {formatDate(d.target_date)} · diajukan oleh{' '}
+        {d.created_by_name}
+      </p>
 
-      <DataTable
-        columns={[
-          { key: 'size', header: 'Ukuran', render: (z: { size: string; qty: number }) => z.size },
-          { key: 'qty', header: 'Jumlah', align: 'right', render: (z: { size: string; qty: number }) => formatNumber(z.qty) },
-        ]}
-        rows={sizes}
-        rowKey={(z) => z.size}
-      />
-      <p className="text-xs text-ink-muted">Total {formatNumber(d.total_qty)} pcs</p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-[13.5px]">
+          <thead>
+            <tr>
+              <th className={`${th} text-left`}>Ukuran</th>
+              {sizes.map((z) => (
+                <th key={z.size} className={th}>
+                  {z.size}
+                </th>
+              ))}
+              <th className={th}>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className={`${td} text-left`}>Jumlah</td>
+              {sizes.map((z) => (
+                <td key={z.size} className={td}>
+                  {formatNumber(z.qty)}
+                </td>
+              ))}
+              <td className={`${td} font-semibold`}>{formatNumber(d.total_qty)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       {error && <Alert variant="danger" message={error} />}
 
-      <Textarea label="Alasan (wajib bila menolak)" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Textarea
+        label="Alasan (wajib bila menolak)"
+        placeholder="Tulis di sini…"
+        rows={3}
+        maxLength={500}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+      />
 
-      <div className="flex gap-3">
-        <SuccessButton disabled={busy !== null} onClick={approve}>
-          {busy === 'approve' ? 'Menyimpan...' : 'Setujui'}
-        </SuccessButton>
-        <Button variant="danger" className="px-8" loading={busy === 'reject'} disabled={busy !== null} onClick={reject}>
+      <div className="flex justify-end gap-3">
+        <Button variant="danger" className="px-6" loading={busy === 'reject'} disabled={busy !== null} onClick={reject}>
           Tolak
         </Button>
+        <SuccessButton disabled={busy !== null} onClick={approve}>
+          {busy === 'approve' ? 'Menyimpan...' : 'Setujui SPK'}
+        </SuccessButton>
       </div>
     </div>
   );
