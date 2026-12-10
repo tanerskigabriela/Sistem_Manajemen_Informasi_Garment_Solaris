@@ -80,6 +80,9 @@ FROM (VALUES
   ('3300000000000004', N'Staf Marketing',        '1994-02-14', 'P', '081200000004', 'marketing@solaris.local', N'Marketing',        N'Staf Marketing',        N'Kantor', '2023-03-01'),
   ('3300000000000005', N'Staf PPIC',             '1993-09-30', 'L', '081200000005', 'ppic@solaris.local',      N'PPIC',             N'Staf PPIC',             N'Kantor', '2022-07-04'),
   ('3300000000000006', N'Supervisor Lini 1',     '1990-12-12', 'L', '081200000006', 'spv1@solaris.local',      N'Produksi',         N'Supervisor',            N'Pagi',   '2021-05-03'),
+  ('3300000000000016', N'Supervisor Lini 2',     '1990-12-12', 'L', '081200000006', 'spv1@solaris.local',      N'Produksi',         N'Supervisor',            N'Pagi',   '2021-05-03'),
+  ('3300000000000026', N'Supervisor Lini 3',     '1990-12-12', 'L', '081200000006', 'spv1@solaris.local',      N'Produksi',         N'Supervisor',            N'Pagi',   '2021-05-03'),
+  ('3300000000000036', N'Supervisor Lini 4',     '1990-12-12', 'L', '081200000006', 'spv1@solaris.local',      N'Produksi',         N'Supervisor',            N'Pagi',   '2021-05-03'),
   ('3300000000000007', N'Staf QC',               '1997-01-25', 'P', '081200000007', 'qc@solaris.local',        N'QC',               N'Staf QC',               N'Pagi',   '2023-08-07')
 ) AS v(nik, full_name, birth_date, gender, phone, email, division_name, position_name, shift_name, join_date)
 JOIN garment.factories f ON f.factory_name = N'PT Solaris Eternal Apparels'
