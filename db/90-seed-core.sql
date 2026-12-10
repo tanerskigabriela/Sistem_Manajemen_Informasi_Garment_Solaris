@@ -8,8 +8,8 @@ GO
 -- Pabrik
 -- ---------------------------------------------------------------------------
 INSERT INTO garment.factories (factory_name, address, city, province, phone, email, bonded_zone_status, operating_status)
-VALUES (N'PT Solaris Garment', N'Jl. Industri No. 1', N'Kota Contoh', N'Provinsi Contoh',
-        '0210000001', 'info@solaris.local', 0, 'AKTIF');
+VALUES (N'PT Solaris Eternal Apparels', N'Jl. Mr. Sartono No.66, Mojosongo, Kec. Jebres, 57128', N'Surakarta', N'Jawa Tengah',
+        '+62 271 854495', 'sea.garment1@gmail.com', 0, 'AKTIF');
 GO
 
 -- ---------------------------------------------------------------------------
@@ -43,7 +43,7 @@ SELECT f.id, v.n
 FROM   garment.factories f
 CROSS JOIN (VALUES (N'Sistem Informasi'), (N'IT'), (N'Manajemen'), (N'Marketing'),
                    (N'PPIC'), (N'Produksi'), (N'QC')) AS v(n)
-WHERE  f.factory_name = N'PT Solaris Garment';
+WHERE  f.factory_name = N'PT Solaris Eternal Apparels';
 GO
 
 -- ---------------------------------------------------------------------------
@@ -80,9 +80,12 @@ FROM (VALUES
   ('3300000000000004', N'Staf Marketing',        '1994-02-14', 'P', '081200000004', 'marketing@solaris.local', N'Marketing',        N'Staf Marketing',        N'Kantor', '2023-03-01'),
   ('3300000000000005', N'Staf PPIC',             '1993-09-30', 'L', '081200000005', 'ppic@solaris.local',      N'PPIC',             N'Staf PPIC',             N'Kantor', '2022-07-04'),
   ('3300000000000006', N'Supervisor Lini 1',     '1990-12-12', 'L', '081200000006', 'spv1@solaris.local',      N'Produksi',         N'Supervisor',            N'Pagi',   '2021-05-03'),
+  ('3300000000000016', N'Supervisor Lini 2',     '1990-12-12', 'L', '081200000006', 'spv1@solaris.local',      N'Produksi',         N'Supervisor',            N'Pagi',   '2021-05-03'),
+  ('3300000000000026', N'Supervisor Lini 3',     '1990-12-12', 'L', '081200000006', 'spv1@solaris.local',      N'Produksi',         N'Supervisor',            N'Pagi',   '2021-05-03'),
+  ('3300000000000036', N'Supervisor Lini 4',     '1990-12-12', 'L', '081200000006', 'spv1@solaris.local',      N'Produksi',         N'Supervisor',            N'Pagi',   '2021-05-03'),
   ('3300000000000007', N'Staf QC',               '1997-01-25', 'P', '081200000007', 'qc@solaris.local',        N'QC',               N'Staf QC',               N'Pagi',   '2023-08-07')
 ) AS v(nik, full_name, birth_date, gender, phone, email, division_name, position_name, shift_name, join_date)
-JOIN garment.factories f ON f.factory_name = N'PT Solaris Garment'
+JOIN garment.factories f ON f.factory_name = N'PT Solaris Eternal Apparels'
 JOIN garment.divisions d ON d.factory_id = f.id AND d.division_name = v.division_name
 JOIN garment.positions p ON p.position_name = v.position_name
 JOIN garment.shifts    s ON s.shift_name = v.shift_name;
@@ -121,12 +124,12 @@ GO
 -- Gudang dan rak (1 gudang barang jadi, 1 gudang bahan; kepala = Staf PPIC)
 -- ---------------------------------------------------------------------------
 INSERT INTO garment.warehouses (factory_id, head_employee_id, warehouse_name, warehouse_type, address, capacity_m3)
-SELECT  f.id, e.id, v.n, v.t, N'Jl. Industri No. 1', v.cap
+SELECT  f.id, e.id, v.n, v.t, N'Jl. Mr. Sartono No.66, Mojosongo, Kec. Jebres, Kota Surakarta, Jawa Tengah', v.cap
 FROM    garment.factories f
 JOIN    garment.employees e ON e.full_name = N'Staf PPIC'
 CROSS JOIN (VALUES (N'Gudang Barang Jadi', 'BARANG_JADI', 500.00),
                    (N'Gudang Bahan',       'BAHAN',       800.00)) AS v(n, t, cap)
-WHERE   f.factory_name = N'PT Solaris Garment';
+WHERE   f.factory_name = N'PT Solaris Eternal Apparels';
 GO
 
 INSERT INTO garment.rack_locations (warehouse_id, rack_code, capacity)
@@ -232,5 +235,5 @@ SELECT  f.id, '1-1200', v.bank, v.no, v.cur
 FROM    garment.factories f
 CROSS JOIN (VALUES (N'Bank Contoh', '0000000001', 'IDR'),
                    (N'Bank Contoh', '0000000002', 'USD')) AS v(bank, no, cur)
-WHERE   f.factory_name = N'PT Solaris Garment';
+WHERE   f.factory_name = N'PT Solaris Eternal Apparels';
 GO
