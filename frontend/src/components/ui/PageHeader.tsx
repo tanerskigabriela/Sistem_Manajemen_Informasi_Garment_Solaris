@@ -25,7 +25,7 @@ export function PageHeader({
           <p className="mt-0.5 text-[13px] text-ink-muted">{subtitle}</p>
         )}
       </div>
-      {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+      {action && <div className="flex flex-wrap shrink-0 items-center gap-2">{action}</div>}
     </div>
   );
 }

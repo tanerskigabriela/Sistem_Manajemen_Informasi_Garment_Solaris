@@ -9,23 +9,29 @@ import { COMPANY } from '../../lib/company';
 // Tombol Masuk membuka jendela login milik A (LoginModal). Pengguna yang sudah login
 // melihat tombol "Buka sistem" yang menuju /beranda (atau /smbd/data untuk SUPERADMIN).
 
-export const WRAP = 'mx-auto w-full max-w-[1120px] px-6 sm:px-10';
+export const WRAP = 'mx-auto w-full max-w-[1120px] px-4 sm:px-6 lg:px-10';
 
 export function Eyebrow({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
   return (
-    <span className={`text-[13px] font-bold uppercase tracking-[0.16em] ${dark ? 'text-gold' : 'text-brand'}`}>
+    <span className={`text-[12px] font-bold uppercase tracking-[0.16em] sm:text-[13px] ${dark ? 'text-gold' : 'text-brand'}`}>
       {children}
     </span>
   );
 }
 
-function Brand({ dark = false }: { dark?: boolean }) {
+function Brand({ dark = false, compact = false }: { dark?: boolean; compact?: boolean }) {
   return (
-    <Link to="/" className="flex items-center gap-3 no-underline">
-      <img src={logoSolaris} alt="" className="h-[42px] w-[42px]" />
+    <Link to="/" className="flex shrink-0 items-center gap-1.5 sm:gap-3 no-underline">
+      <img src={logoSolaris} alt="" className="h-7 w-7 sm:h-[42px] sm:w-[42px]" />
       <span className="flex flex-col leading-tight">
-        <strong className={`text-[18px] tracking-[0.08em] ${dark ? 'text-white' : 'text-ink'}`}>SOLARIS</strong>
-        <span className={`text-[11px] tracking-[0.2em] ${dark ? 'text-sidebar-muted' : 'text-ink-muted'}`}>
+        <strong className={`text-[14px] tracking-[0.06em] sm:text-[18px] sm:tracking-[0.08em] ${dark ? 'text-white' : 'text-ink'}`}>
+          SOLARIS
+        </strong>
+        <span
+          className={`${compact ? 'hidden sm:block' : 'block'} text-[10px] tracking-[0.16em] sm:text-[11px] sm:tracking-[0.2em] ${
+            dark ? 'text-sidebar-muted' : 'text-ink-muted'
+          }`}
+        >
           ETERNAL APPARELS
         </span>
       </span>
@@ -58,7 +64,7 @@ export function PublicLayout({
     <Link
       to={to}
       aria-current={on ? 'page' : undefined}
-      className={`py-2 text-[15px] no-underline ${
+      className={`whitespace-nowrap py-1.5 text-[13px] sm:py-2 sm:text-[15px] no-underline ${
         on ? 'font-bold text-ink shadow-[inset_0_-3px_0_var(--color-gold)]' : 'font-semibold text-ink-muted hover:text-ink'
       }`}
     >
@@ -67,17 +73,17 @@ export function PublicLayout({
   );
 
   return (
-    <div className="min-h-screen bg-white text-ink">
-      <header className="border-b border-line bg-white">
-        <div className={`${WRAP} flex h-[78px] items-center justify-between`}>
-          <Brand />
-          <nav aria-label="Menu utama" className="flex items-center gap-6 sm:gap-8">
+    <div className="min-h-screen overflow-x-clip bg-white text-ink">
+      <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur-sm">
+        <div className={`${WRAP} flex h-[60px] items-center justify-between gap-2 sm:h-[78px]`}>
+          <Brand compact />
+          <nav aria-label="Menu utama" className="flex shrink-0 items-center gap-2.5 sm:gap-8">
             {navLink('Beranda', '/', active === 'home')}
             {navLink('Tentang', '/tentang', active === 'about')}
             <button
               type="button"
               onClick={openLogin}
-              className="cursor-pointer rounded-[3px] bg-brand px-6 py-2.5 text-[15px] font-bold text-white hover:bg-brand-hover"
+              className="cursor-pointer whitespace-nowrap rounded-[3px] bg-brand px-3 py-1.5 text-[13px] font-bold text-white hover:bg-brand-hover sm:px-6 sm:py-2.5 sm:text-[15px]"
             >
               {user ? 'Buka sistem' : 'Masuk'}
             </button>
