@@ -96,11 +96,11 @@ export function LoginModal({ open, onClose, redirectTo }: LoginModalProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="login-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/55 p-4"
       onClick={() => onClose?.()}
     >
       <div
-        className="w-full max-w-[400px] border border-line border-t-4 border-t-gold bg-surface p-6 shadow-xl sm:p-7"
+        className="my-auto w-full max-w-[400px] border border-line border-t-4 border-t-gold bg-surface p-5 shadow-xl sm:p-7"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Judul + tombol tutup */}

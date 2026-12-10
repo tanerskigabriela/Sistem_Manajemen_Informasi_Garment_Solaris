@@ -103,10 +103,10 @@ export default function OrderConfirmationPage() {
 
       <div className="grid gap-5 lg:grid-cols-[1fr_330px] print:block">
         {/* Pratinjau dokumen A4 */}
-        <div className="border border-line bg-line-table p-4 print:border-0 print:bg-white print:p-0">
-          <article className="mx-auto max-w-[760px] bg-surface p-8 text-[12.5px] text-ink shadow-sm print:max-w-none print:p-0 print:shadow-none">
+        <div className="min-w-0 border border-line bg-line-table p-2.5 sm:p-4 print:border-0 print:bg-white print:p-0">
+          <article className="mx-auto max-w-[760px] bg-surface p-4 text-[12.5px] text-ink shadow-sm sm:p-8 print:max-w-none print:p-0 print:shadow-none">
             {/* Kepala */}
-            <div className="flex items-start justify-between gap-6 border-b-2 border-ink pb-3">
+            <div className="flex flex-col gap-4 border-b-2 border-ink pb-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6 print:flex-row">
               <div className="flex items-center gap-3">
                 <img src={logoSolaris} alt="" className="h-11 w-11" />
                 <div>
@@ -115,7 +115,7 @@ export default function OrderConfirmationPage() {
                   <p className="text-[11px] text-ink-muted">Telp. {COMPANY.phone}</p>
                 </div>
               </div>
-              <div className="shrink-0 text-right">
+              <div className="shrink-0 sm:text-right print:text-right">
                 <p className="text-base font-bold tracking-wide">KONFIRMASI ORDER</p>
                 <p className="font-semibold">{c.order_code}</p>
                 <p className="text-[11px] text-ink-muted">Dicetak {formatDate(new Date())}</p>
@@ -152,7 +152,8 @@ export default function OrderConfirmationPage() {
             </div>
 
             {/* Rincian style */}
-            <table className="mt-5 w-full border-collapse text-[11.5px]">
+            <div className="mt-5 overflow-x-auto">
+              <table className="w-full min-w-[600px] border-collapse text-[11.5px]">
               <thead>
                 <tr className="border-b border-ink text-left text-[10.5px] text-ink-muted">
                   <th className="py-1.5 pr-2">No</th>
@@ -200,10 +201,11 @@ export default function OrderConfirmationPage() {
                   <td className="py-2 text-right">{formatCurrency(c.total_value, c.currency)}</td>
                 </tr>
               </tbody>
-            </table>
+              </table>
+            </div>
 
             {/* Pengesahan */}
-            <div className="mt-8 grid grid-cols-3 gap-6 text-[11.5px]">
+            <div className="mt-8 grid grid-cols-1 gap-6 text-[11.5px] sm:grid-cols-3 print:grid-cols-3">
               <Sign label="Dibuat oleh (Marketing)" name={c.created_by_name} when={formatDateTime(c.created_at)} />
               <Sign label="Disetujui oleh (Pimpinan)" name={c.approved_by_name ?? '-'} when={formatDateTime(c.approved_at)} />
               <Sign label="Buyer" name={c.buyer.contact_name} when="Tanggal: ..................." />

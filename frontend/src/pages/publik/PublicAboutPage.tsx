@@ -57,11 +57,13 @@ export default function PublicAboutPage() {
       {() => (
         <>
           {/* Pembuka (arang) */}
-          <section className="bg-charcoal pt-18 pb-16">
+          <section className="bg-charcoal pt-12 pb-12 sm:pt-18 sm:pb-16">
             <div className={`${WRAP} space-y-3.5`}>
               <Eyebrow dark>Tentang kami</Eyebrow>
-              <h1 className="text-[40px] leading-[1.06] font-bold text-white sm:text-[52px]">PT Solaris Eternal Apparels</h1>
-              <p className="max-w-[760px] text-[16.5px] leading-relaxed text-sidebar-ink">
+              <h1 className="text-[30px] leading-[1.1] font-bold text-white sm:text-[42px] lg:text-[52px] lg:leading-[1.06]">
+                PT Solaris Eternal Apparels
+              </h1>
+              <p className="max-w-[760px] text-[15px] leading-relaxed text-sidebar-ink sm:text-[16.5px]">
                 Berdiri di Solo pada tahun 2011. Dengan pengalaman lebih dari satu dekade, kami memproduksi pakaian berkualitas
                 yang memenuhi standar internasional, didukung tenaga kerja terampil dan tim manajemen yang berpengalaman.
               </p>
@@ -69,12 +71,12 @@ export default function PublicAboutPage() {
           </section>
 
           {/* Kontrol mutu */}
-          <section className="py-22">
-            <div className={`${WRAP} grid items-start gap-14 md:grid-cols-2`}>
+          <section className="py-14 sm:py-22">
+            <div className={`${WRAP} grid items-start gap-8 md:grid-cols-2 md:gap-14`}>
               <div className="space-y-3">
                 <Eyebrow>Mutu di setiap tahap</Eyebrow>
-                <h2 className="text-[36px] leading-tight font-bold text-ink">Kontrol mutu bertingkat</h2>
-                <p className="text-[16.5px] leading-relaxed text-ink-muted">
+                <h2 className="text-[26px] leading-tight font-bold text-ink sm:text-[36px]">Kontrol mutu bertingkat</h2>
+                <p className="text-[15px] leading-relaxed text-ink-muted sm:text-[16.5px]">
                   Mutu dijaga sejak bahan datang sampai barang dikemas. Petugas QC yang berpengalaman memantau setiap fase
                   produksi agar hasilnya konsisten, presisi, dan sesuai standar buyer.
                 </p>
@@ -84,35 +86,36 @@ export default function PublicAboutPage() {
           </section>
 
           {/* Visi dan misi (arang, kartu putih) */}
-          <section className="bg-charcoal py-22">
+          <section className="bg-charcoal py-14 sm:py-22">
             <div className={`${WRAP} space-y-3`}>
               <Eyebrow dark>Arah perusahaan</Eyebrow>
-              <h2 className="text-[36px] leading-tight font-bold text-white">Visi dan misi</h2>
+              <h2 className="text-[26px] leading-tight font-bold text-white sm:text-[36px]">Visi dan misi</h2>
               <div className="mt-5 grid gap-5 md:grid-cols-[1fr_1.2fr]">
-                <div className="space-y-3 rounded-[4px] border-t-[3px] border-t-gold bg-white p-7">
+                <div className="space-y-3 rounded-[4px] border-t-[3px] border-t-gold bg-white p-5 sm:p-7">
                   <h3 className="text-xl font-bold text-ink">Visi</h3>
-                  <p className="text-[15.5px] leading-relaxed text-ink-muted">
+                  <p className="text-[14.5px] leading-relaxed text-ink-muted sm:text-[15.5px]">
                     Menjadi perusahaan garmen bereputasi global yang konsisten menghasilkan produk berstandar internasional,
                     menjaga kontrol mutu yang ketat, dan mengirim tepat waktu demi kepuasan pelanggan.
                   </p>
                 </div>
-                <div className="space-y-3 rounded-[4px] border-t-[3px] border-t-gold bg-white p-7">
+                <div className="space-y-3 rounded-[4px] border-t-[3px] border-t-gold bg-white p-5 sm:p-7">
                   <h3 className="text-xl font-bold text-ink">Misi</h3>
-                  <Checks items={MISSION} size="text-[15.5px]" />
+                  <Checks items={MISSION} size="text-[14.5px] sm:text-[15.5px]" />
                 </div>
               </div>
             </div>
           </section>
 
           {/* Struktur organisasi */}
-          <section className="py-22">
+          <section className="py-14 sm:py-22">
             <div className={`${WRAP} space-y-3`}>
               <Eyebrow>Organisasi</Eyebrow>
-              <h2 className="text-[36px] leading-tight font-bold text-ink">Struktur organisasi</h2>
+              <h2 className="text-[26px] leading-tight font-bold text-ink sm:text-[36px]">Struktur organisasi</h2>
+              <p className="text-xs text-ink-muted md:hidden">Geser ke samping untuk melihat seluruh bagan.</p>
               <div
                 role="img"
                 aria-label="President, lalu Manager, lalu Operation Support (Marketing, Fin and Acc, HRD, Purchasing), Production (Cutting, Sewing, Trimming, Finishing, Ironing, Packing), dan Production Support (Quality Control, Maintenance)."
-                className="mt-5 overflow-x-auto rounded-[4px] border border-line bg-white px-6 py-10"
+                className="mt-4 overflow-x-auto rounded-[4px] border border-line bg-white px-4 py-8 sm:mt-5 sm:px-6 sm:py-10"
               >
                 <div className="flex min-w-[760px] flex-col items-center">
                   <Box kind="top">President</Box>

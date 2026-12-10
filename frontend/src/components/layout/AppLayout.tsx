@@ -553,10 +553,21 @@ export function AppLayout() {
         <aside
           className={[
             'no-print fixed inset-y-0 left-0 z-40 flex shrink-0 flex-col bg-sidebar text-sidebar-ink transition-all duration-200 lg:sticky lg:top-14 lg:z-20 lg:h-[calc(100vh-3.5rem)] lg:translate-x-0',
-            sidebarCollapsed ? 'w-[68px]' : 'w-[248px]',
+            sidebarCollapsed ? 'w-[248px] lg:w-[68px]' : 'w-[248px]',
             mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full',
           ].join(' ')}
         >
+          <div className="flex h-14 items-center justify-between border-b border-white/10 px-4 lg:hidden">
+            <span className="text-[13px] font-bold tracking-[0.08em] text-white">MENU</span>
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(false)}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[3px] border border-white/15 text-sidebar-ink hover:bg-sidebar-hover hover:text-white"
+              aria-label="Tutup menu"
+            >
+              ✕
+            </button>
+          </div>
           <nav className="flex-1 space-y-4 overflow-y-auto px-2.5 py-4">
             {menuGroups.map(([groupName, items]) => {
               const isGroupCollapsed = Boolean(collapsedGroups[groupName]);
@@ -618,12 +629,12 @@ export function AppLayout() {
 
         {/* Konten Utama + Footer */}
         <div className="flex min-w-0 flex-1 flex-col bg-canvas">
-          <main className="min-w-0 flex-1 px-6 py-5 sm:px-8">
+          <main className="min-w-0 flex-1 px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
             <div className="mx-auto max-w-6xl">
               {/* Breadcrumb */}
               <nav
                 aria-label="Breadcrumb"
-                className="no-print mb-2 flex items-center gap-1.5 text-[12px] text-ink-muted"
+                className="no-print mb-2 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-muted"
               >
                 {breadcrumb.parent && (
                   <>
@@ -638,11 +649,11 @@ export function AppLayout() {
             </div>
           </main>
 
-          {/* Footer 40px */}
-          <footer className="no-print flex h-10 shrink-0 items-center justify-between border-t border-line bg-surface px-6 text-[11.5px] text-ink-muted sm:px-8">
+          {/* Footer */}
+          <footer className="no-print flex min-h-10 shrink-0 items-center justify-between border-t border-line bg-surface px-4 py-2 text-[11.5px] text-ink-muted sm:px-6 lg:px-8">
             <span>© 2026 PT Solaris Eternal Apparels. Hak cipta dilindungi.</span>
             <span className="hidden sm:inline">
-              Sistem Informasi Order &amp; Produksi · Versi 2.0
+              Sistem Informasi Order &amp; Produksi · Versi 2.1
             </span>
           </footer>
         </div>

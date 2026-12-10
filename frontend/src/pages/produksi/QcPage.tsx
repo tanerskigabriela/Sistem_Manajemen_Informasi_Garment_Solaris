@@ -202,7 +202,8 @@ export default function QcPage() {
           {/* Jenis cacat (opsional, T-09); satu jenis hanya sekali per hasil QC */}
           <div className="mt-4">
             {defects.length > 0 && (
-              <table className="mb-2 w-full text-[13.5px]">
+              <div className="overflow-x-auto">
+                <table className="mb-2 w-full min-w-[440px] text-[13.5px]">
                 <thead>
                   <tr>
                     <th className={th}>Jenis cacat</th>
@@ -248,8 +249,9 @@ export default function QcPage() {
                       </tr>
                     );
                   })}
-                </tbody>
-              </table>
+                  </tbody>
+                </table>
+              </div>
             )}
             {errors.defects && <p className="mb-2 text-xs font-medium text-danger">{errors.defects}</p>}
             <div className="flex flex-wrap items-center justify-between gap-3">
