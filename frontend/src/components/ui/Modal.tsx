@@ -42,16 +42,16 @@ export function Modal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink/45 p-3 sm:p-4 backdrop-blur-[1px]"
       onClick={onClose}
     >
       <div
-        className={`w-full ${SIZE_CLASSES[size]} rounded-none border border-line bg-surface shadow-xl`}
+        className={`my-auto w-full ${SIZE_CLASSES[size]} rounded-none border border-line bg-surface shadow-xl`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-line px-4 py-3.5 sm:px-6 sm:py-4">
           <div>
-            <h2 className="font-display text-xl font-semibold text-ink">
+            <h2 className="font-display text-lg font-semibold text-ink sm:text-xl">
               {title}
             </h2>
             {description && (
@@ -68,10 +68,10 @@ export function Modal({
           </button>
         </div>
 
-        <div className="max-h-[70vh] overflow-y-auto px-6 py-5">{children}</div>
+        <div className="max-h-[70vh] overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
 
         {footer && (
-          <div className="flex items-center justify-end gap-2.5 border-t border-line bg-strip px-6 py-3.5">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line bg-strip px-4 py-3 sm:px-6 sm:py-3.5">
             {footer}
           </div>
         )}

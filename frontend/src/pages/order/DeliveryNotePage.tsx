@@ -76,7 +76,8 @@ export default function DeliveryNotePage() {
         </div>
 
         {/* 3. Daftar barang */}
-        <table className="mt-6 w-full text-sm">
+        <div className="mt-6 overflow-x-auto">
+          <table className="w-full min-w-[560px] text-sm">
           <thead className="border-b border-ink text-xs font-semibold">
             <tr>
               <th className="px-2 py-2.5 text-left">No</th>
@@ -113,13 +114,14 @@ export default function DeliveryNotePage() {
               <td className="px-2 py-2">{formatNumber(n.total_qty)}</td>
             </tr>
           </tbody>
-        </table>
+          </table>
+        </div>
         <p className="mt-2 text-xs text-ink-muted">
           Jumlah koli: {n.package_count ?? '-'} · Kendaraan: {n.plate_no ?? '-'} · Perkiraan tiba: {formatDate(n.estimated_arrival)}
         </p>
 
         {/* 4. Tanda tangan */}
-        <div className="mt-14 grid grid-cols-3 gap-6">
+        <div className="mt-10 grid grid-cols-1 gap-6 sm:mt-14 sm:grid-cols-3 print:grid-cols-3">
           {['Dibuat oleh (PPIC)', 'Pengemudi / Ekspedisi', 'Penerima (Buyer)'].map((label, i) => (
             <div key={label}>
               <p className="font-semibold">{label}</p>
