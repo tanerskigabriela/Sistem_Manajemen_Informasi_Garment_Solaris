@@ -1,5 +1,5 @@
-import { useLocation, useParams } from 'react-router-dom';
-import { Alert, Badge } from '../../components/ui';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Alert, Badge, Button } from '../../components/ui';
 import { formatDate, formatNumber, formatPercent, formatStatus } from '../../lib/format';
 import { orderApi, type DashboardStyle } from '../../lib/api/order';
 import { Flags } from './DashboardPage';
@@ -14,6 +14,7 @@ const STAGE_CODES = ['CUTTING', 'SEWING', 'TRIMMING', 'FINISHING', 'IRONING', 'P
 export default function DashboardOrderPage() {
   const { id = '' } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const from = (location.state as { from?: string } | null)?.from;
   const back = from?.startsWith('/dashboard') ? from : '/dashboard';
 
@@ -34,7 +35,16 @@ export default function DashboardOrderPage() {
   return (
     <div>
       <BackLink to={back} label="Dashboard" />
-      <PageHeader code="SCR-14" title={row ? `Progres ${row.order_code}` : 'Progres Order'} subtitle="Rincian per style dan per tahap produksi" />
+      <PageHeader
+        code="SCR-14"
+        title={row ? `Progres ${row.order_code}` : 'Progres Order'}
+        subtitle="Rincian per style dan per tahap produksi"
+        actions={
+          row && ['DISETUJUI', 'DALAM_PRODUKSI', 'SELESAI'].includes(row.status) ? (
+            <Button onClick={() => navigate(`/order/${id}/konfirmasi`)}>Konfirmasi Order</Button>
+          ) : undefined
+        }
+      />
 
       {/* Ringkasan order terpilih */}
       {dash.loading ? (

@@ -51,6 +51,11 @@ export const adminSwaggerPaths = {
           in: 'query',
           schema: { type: 'string', enum: ['true', 'false'] },
         },
+        {
+          name: 'is_locked',
+          in: 'query',
+          schema: { type: 'string', enum: ['true', 'false'] },
+        },        
       ],
       responses: {
         '200': { description: 'Daftar pengguna berhasil diambil' },

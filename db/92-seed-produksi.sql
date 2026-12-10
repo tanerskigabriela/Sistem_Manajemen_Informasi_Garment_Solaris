@@ -25,7 +25,7 @@ SELECT f.id, e.id, v.line_name, v.capacity
 FROM garment.factories f
 JOIN garment.employees e ON e.full_name = N'Supervisor Lini 1'
 CROSS JOIN (VALUES (N'Lini 1', 500), (N'Lini 2', 400)) AS v(line_name, capacity)
-WHERE f.factory_name = N'PT Solaris Garment';
+WHERE f.factory_name = N'PT Solaris Eternal Apparels';
 GO
 
 -- ---------------------------------------------------------------------------
@@ -201,21 +201,29 @@ END;
 GO
 
 -- ---------------------------------------------------------------------------
--- Mesin di Lini 1 dan fasilitas pabrik
+-- Mesin perwakilan sesuai fasilitas PT Solaris (4 lini jahit, cutting, finishing)
 -- ---------------------------------------------------------------------------
 INSERT INTO garment.equipment
     (factory_id, line_id, supplier_id, equipment_name, equipment_type, brand, serial_no,
      purchase_date, purchase_price, service_interval_days, status)
-SELECT f.id, l.id, NULL, v.name, v.type, N'Merek Contoh', v.serial, CAST(v.bought AS DATE), v.price, v.interval, 'AKTIF'
+SELECT f.id, l.id, NULL, v.name, v.type, v.brand, v.serial, CAST(v.bought AS DATE), v.price, v.interval, 'AKTIF'
 FROM garment.factories f
-JOIN garment.production_lines l ON l.factory_id = f.id AND l.line_name = N'Lini 1'
 CROSS JOIN (VALUES
-  (N'Mesin Jahit 1',  N'Jahit Single Needle', 'SN-JHT-0001', '2023-01-10',  4500000, 90),
-  (N'Mesin Jahit 2',  N'Jahit Single Needle', 'SN-JHT-0002', '2023-01-10',  4500000, 90),
-  (N'Mesin Obras 1',  N'Obras',               'SN-OBR-0001', '2023-02-15',  6000000, 90),
-  (N'Mesin Potong 1', N'Potong Kain',         'SN-PTG-0001', '2022-06-01', 12000000, 60)
-) AS v(name, type, serial, bought, price, interval)
-WHERE f.factory_name = N'PT Solaris Garment';
+  -- Perwakilan mesin di 4 lini jahit
+  (N'Lini 1', N'Mesin Jahit L1-01',  N'Jahit Single Needle', N'Juki',   'SN-JHT-1001', '2023-01-10',  4500000, 90),
+  (N'Lini 1', N'Mesin Obras L1-01',  N'Obras',               N'Siruba', 'SN-OBR-1001', '2023-02-15',  6000000, 90),
+  (N'Lini 1', N'Setrika Uap L1-01',  N'Setrika Uap',         N'Naomoto','SN-STR-1001', '2023-03-01',  3500000, 60),
+  (N'Lini 2', N'Mesin Jahit L2-01',  N'Jahit Single Needle', N'Juki',   'SN-JHT-2001', '2023-01-10',  4500000, 90),
+  (N'Lini 2', N'Setrika Uap L2-01',  N'Setrika Uap',         N'Naomoto','SN-STR-2001', '2023-03-01',  3500000, 60),
+  (N'Lini 3', N'Mesin Jahit L3-01',  N'Jahit Single Needle', N'Brother','SN-JHT-3001', '2023-04-12',  4500000, 90),
+  (N'Lini 4', N'Mesin Jahit L4-01',  N'Jahit Single Needle', N'Brother','SN-JHT-4001', '2023-04-12',  4500000, 90),
+  -- Bagian Cutting & Finishing (tidak terikat ke 1 lini jahit -> line_id NULL)
+  (NULL,      N'Mesin Potong Kain 1',N'Potong Kain',         N'Eastman','SN-PTG-0001', '2022-06-01', 12000000, 60),
+  (NULL,      N'Mesin Potong Kain 2',N'Potong Kain',         N'Eastman','SN-PTG-0002', '2022-06-01', 12000000, 60),
+  (NULL,      N'Setrika Uap Fin-01', N'Setrika Uap',         N'Naomoto','SN-STR-9001', '2023-03-01',  3500000, 60)
+) AS v(line_name, name, type, brand, serial, bought, price, interval)
+LEFT JOIN garment.production_lines l ON l.factory_id = f.id AND l.line_name = v.line_name
+WHERE f.factory_name = N'PT Solaris Eternal Apparels';
 GO
 
 INSERT INTO garment.facilities (factory_id, facility_name, facility_type, status)
@@ -224,5 +232,5 @@ FROM garment.factories f
 CROSS JOIN (VALUES (N'Ruang Produksi Lantai 1', N'Ruang Produksi'),
                    (N'Genset Utama',            N'Utilitas'),
                    (N'Ruang QC',                N'Ruang Kerja')) AS v(name, type)
-WHERE f.factory_name = N'PT Solaris Garment';
+WHERE f.factory_name = N'PT Solaris Eternal Apparels';
 GO

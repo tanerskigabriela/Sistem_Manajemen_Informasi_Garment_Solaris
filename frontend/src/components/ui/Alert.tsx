@@ -33,7 +33,7 @@ export function Alert({
     <div
       role="alert"
       className={[
-        'flex flex-col gap-2 rounded-lg border-l-4 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between',
+        'flex flex-col gap-2 rounded-none border-l-4 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between',
         VARIANT_CLASSES[variant],
         className,
       ].join(' ')}

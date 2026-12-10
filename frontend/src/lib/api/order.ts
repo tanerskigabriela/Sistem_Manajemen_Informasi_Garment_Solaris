@@ -100,6 +100,7 @@ export interface OrderSummary {
   total_value?: number;
   shipped_qty: number;
   remaining_shipment: number;
+  created_at?: string;
 }
 
 export interface OrderDetail extends OrderSummary {
@@ -257,6 +258,57 @@ export interface DeliveryNote {
   items: { line_no: number; item_code: string; item_name: string; color: string; size: string; qty: number }[];
 }
 
+// SCR-27 Konfirmasi Order: GET /orders/{id}/confirmation (KONTRAK 14.5, 15.7)
+export interface OrderConfirmation {
+  order_id: string;
+  order_code: string;
+  order_date: string;
+  deadline: string;
+  status: string;
+  buyer_po_no: string | null;
+  scheme: string;
+  level_code: string;
+  level_name: string;
+  currency: string;
+  exchange_rate: number;
+  incoterm: string | null;
+  destination_country: string | null;
+  destination_port: string | null;
+  reject_limit_pct: number;
+  late_penalty: string;
+  buyer: {
+    buyer_code: string;
+    buyer_name: string;
+    buyer_type: 'LOKAL' | 'ASING';
+    address: string;
+    city: string;
+    country_code: string;
+    country_name: string | null;
+    contact_name: string;
+    phone: string;
+    email: string | null;
+    tax_id_no: string | null;
+    payment_term_days: number;
+  };
+  whatsapp_number: string | null;
+  styles: {
+    item_code: string;
+    item_name: string;
+    color: string;
+    sizes: { size: string; qty: number }[];
+    qty: number;
+    unit_price: number;
+    discount_pct: number;
+    subtotal: number;
+  }[];
+  total_qty: number;
+  total_value: number;
+  created_by_name: string;
+  created_at: string;
+  approved_by_name: string | null;
+  approved_at: string | null;
+}
+
 export interface DashboardData {
   summary: {
     total_orders: number;
@@ -373,6 +425,7 @@ export const orderApi = {
   orders: (params: { page?: number; per_page?: number; q?: string; status?: string; buyer_id?: string; date_from?: string; date_to?: string }) =>
     getPaged<OrderSummary>('/orders', clean(params)),
   order: (id: string) => get<OrderDetail>(`/orders/${id}`),
+  confirmation: (id: string) => get<OrderConfirmation>(`/orders/${id}/confirmation`),
   createOrder: (body: NewOrderInput) => post<{ id: string; order_code: string }>('/orders', body),
   approve: (id: string) => post(`/orders/${id}/approve`),
   reject: (id: string, reason: string) => post(`/orders/${id}/reject`, { reason }),
@@ -385,7 +438,7 @@ export const orderApi = {
   readyToShip: (orderId: string) => get<ReadyToShip>(`/orders/${orderId}/ready-to-ship`),
   shipments: (params: { page?: number; q?: string }) => getPaged<ShipmentRow>('/shipments', clean(params)),
   createShipment: (body: NewShipmentInput) => post<{ id: string; delivery_note_no: string }>('/shipments', body),
-  shipmentHistory: (params: { view: 'ORDER' | 'BUYER'; order_id?: string; buyer_id?: string }) =>
+  shipmentHistory: (params: { view?: 'ORDER' | 'BUYER'; order_id?: string; buyer_id?: string }) =>
     get<ShipmentHistory>('/shipments/history', clean(params)),
   deliveryNote: (id: string) => get<DeliveryNote>(`/shipments/${id}/delivery-note`),
 

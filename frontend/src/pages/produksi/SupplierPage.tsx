@@ -3,14 +3,15 @@ import { Alert, Button, Input, Select } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { orderApi } from '../../lib/api/order';
 import { PAYMENT_TERMS, produksiApi, type Supplier, type SupplierInput, type SupplierMaterial } from '../../lib/api/produksi';
-import { formatCurrency, formatDate, formatNumber, formatStatus } from '../../lib/format';
+import { formatCurrency, formatDate, formatNumber } from '../../lib/format';
 import { parseApiError, toFieldErrorMap } from '../../lib/http';
 import { maxLength, required, validateForm } from '../../lib/validation';
 import { Card, DataTable, PageHeader, useLoad, type Col } from '../order/shared';
 
-// SCR-09 Supplier dan Bahan per Supplier (FSD-2.8, mockup Gambar 3.9).
-// Kiri atas: Daftar Supplier. Kiri bawah: bahan yang pernah dipasok supplier terpilih.
-// Kanan: form Tambah/Ubah Supplier (hanya PPIC; Pimpinan hanya melihat).
+// SCR-09 Supplier (FSD-2.8, KONTRAK 15.5, mockup revisi 7).
+// Kiri: daftar supplier (cari + filter jenis). Kanan: riwayat pasokan supplier terpilih.
+// PPIC: tombol "+ Tambah Supplier" dan "Ubah" membuka form di kolom kanan. Pimpinan hanya melihat.
+// Label pembayaran (T-10): LUNAS_AWAL = "Lunas di awal", DP = "DP", KREDIT = "Tempo {n} hari".
 // Kolom tambahan di bawah "Data lengkap supplier" wajib menurut KONTRAK v2 (tabel garment.suppliers).
 
 const emptyForm: SupplierInput = {
@@ -34,6 +35,8 @@ export default function SupplierPage() {
 
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
   const list = useLoad(() => produksiApi.suppliers({ search: query }), [query]);
   const countries = useLoad(() => (canEdit ? orderApi.countries() : Promise.resolve([])), [canEdit]);
 
@@ -45,8 +48,9 @@ export default function SupplierPage() {
   const [flash, setFlash] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  function startEdit(s: Supplier | null) {
+  function startEdit(s: Supplier | null, open = s !== null) {
     setEditing(s);
+    setFormOpen(open);
     setForm(
       s
         ? {
@@ -102,7 +106,7 @@ export default function SupplierPage() {
         await produksiApi.createSupplier(body);
         setFlash(`Supplier ${form.supplier_name} berhasil disimpan.`);
       }
-      startEdit(null);
+      startEdit(null, false);
       await list.reload();
     } catch (err) {
       const api = parseApiError(err);
@@ -113,27 +117,43 @@ export default function SupplierPage() {
     }
   }
 
+  const rows = (list.data ?? []).filter((s) => !typeFilter || s.supplier_type === typeFilter);
+  const link = 'font-semibold text-ink underline hover:text-brand';
+
   const columns: Col<Supplier>[] = [
-    { key: 'nama', header: 'Nama', render: (s) => s.supplier_name },
-    { key: 'kontak', header: 'Kontak', render: (s) => `${s.contact_name} — ${s.phone}` },
+    { key: 'nama', header: 'Nama', render: (s) => <span className="font-semibold">{s.supplier_name}</span> },
     {
-      key: 'bayar',
-      header: 'Pembayaran',
-      render: (s) => (s.payment_term === 'KREDIT' ? `Kredit (${s.payment_term_days} hari)` : formatStatus(s.payment_term)),
+      key: 'kontak',
+      header: 'Kontak',
+      // Nama dan telepon dua baris supaya kolom Aksi tidak terpotong
+      render: (s) => (
+        <>
+          <span className="block">{s.contact_name}</span>
+          <span className="block text-[12.5px] text-ink-muted">{s.phone}</span>
+        </>
+      ),
     },
+    { key: 'bayar', header: 'Pembayaran', render: (s) => <span className="whitespace-nowrap">{paymentLabel(s)}</span> },
     {
       key: 'aksi',
       header: 'Aksi',
       render: (s) => (
         <div className="flex gap-3">
+          <button
+            type="button"
+            className={link}
+            onClick={() => {
+              setViewing(s);
+              setFormOpen(false);
+            }}
+          >
+            Lihat
+          </button>
           {canEdit && (
-            <button type="button" className="font-semibold text-ink underline hover:text-brand" onClick={() => startEdit(s)}>
+            <button type="button" className={link} onClick={() => startEdit(s)}>
               Ubah
             </button>
           )}
-          <button type="button" className="font-semibold text-ink underline hover:text-brand" onClick={() => setViewing(s)}>
-            Lihat Bahan
-          </button>
         </div>
       ),
     },
@@ -141,51 +161,60 @@ export default function SupplierPage() {
 
   return (
     <div>
-      <PageHeader code="SCR-09" title="Supplier" subtitle="Data supplier dan bahan yang dipasok" />
+      <PageHeader
+        title="Supplier"
+        subtitle="Pemasok bahan baku"
+        actions={
+          canEdit && (
+            <Button onClick={() => startEdit(null, true)} disabled={formOpen && !editing}>
+              + Tambah Supplier
+            </Button>
+          )
+        }
+      />
 
       {flash && <Alert className="mb-4" variant="success" message={flash} onClose={() => setFlash(null)} />}
 
-      <div className={`grid gap-5 ${canEdit ? 'lg:grid-cols-[3fr_2fr]' : ''}`}>
-        <div className="space-y-5">
-          {/* 1. Daftar Supplier */}
-          <Card title="Daftar Supplier">
-            <div className="mb-4 flex gap-2">
-              <Input
-                placeholder="Cari nama atau kota supplier"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && setQuery(search)}
-                containerClassName="flex-1"
-              />
-              <Button variant="secondary" onClick={() => setQuery(search)}>
-                Cari
-              </Button>
-            </div>
-            <DataTable
-              columns={columns}
-              rows={list.data ?? []}
-              rowKey={(s) => s.id}
-              selectedKey={viewing?.id ?? editing?.id}
-              loading={list.loading}
-              error={list.error}
-              onRetry={list.reload}
-              emptyMessage="Belum ada supplier."
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <Card>
+          <div className="mb-4 flex flex-wrap items-end gap-3">
+            <Input
+              label="Cari supplier"
+              placeholder="Nama atau kota…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && setQuery(search)}
+              containerClassName="min-w-52 flex-1"
             />
-          </Card>
+            <Select
+              label="Jenis"
+              containerClassName="w-36"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              options={[
+                { value: '', label: 'Semua' },
+                { value: 'LOKAL', label: 'Lokal' },
+                { value: 'IMPOR', label: 'Impor' },
+              ]}
+            />
+            <Button variant="secondary" onClick={() => setQuery(search)}>
+              Cari
+            </Button>
+          </div>
+          <DataTable
+            columns={columns}
+            rows={rows}
+            rowKey={(s) => s.id}
+            selectedKey={formOpen ? editing?.id : viewing?.id}
+            loading={list.loading}
+            error={list.error}
+            onRetry={list.reload}
+            emptyMessage={query || typeFilter ? 'Tidak ada supplier yang cocok.' : 'Belum ada supplier.'}
+          />
+        </Card>
 
-          {/* 6. Bahan dari supplier terpilih */}
-          <Card title={viewing ? `Bahan dari ${viewing.supplier_name}` : 'Bahan per Supplier'}>
-            {viewing ? (
-              <SupplierMaterials key={viewing.id} supplierId={viewing.id} />
-            ) : (
-              <p className="py-6 text-center text-sm text-ink-muted">Klik "Lihat Bahan" pada daftar supplier.</p>
-            )}
-          </Card>
-        </div>
-
-        {/* 2-5. Form Tambah / Ubah Supplier */}
-        {canEdit && (
-          <Card title={editing ? 'Ubah Supplier' : 'Tambah Supplier'} className="self-start">
+        {canEdit && formOpen ? (
+          <Card title={editing ? `Ubah Supplier · ${editing.supplier_name}` : 'Tambah Supplier'}>
             {formError && <Alert className="mb-4" variant="danger" message={formError} />}
             <div className="space-y-3">
               <Input label="Nama supplier" required value={form.supplier_name} onChange={(e) => set('supplier_name', e.target.value)} error={errors.supplier_name} />
@@ -213,8 +242,6 @@ export default function SupplierPage() {
                   />
                 )}
               </div>
-
-              <p className="pt-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">Data lengkap supplier</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Select
                   label="Jenis supplier"
@@ -244,21 +271,34 @@ export default function SupplierPage() {
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
-                {editing && (
-                  <Button variant="secondary" onClick={() => startEdit(null)}>
-                    Batal
-                  </Button>
-                )}
-                <Button loading={saving} onClick={save} className="px-8">
-                  Simpan
+                <Button variant="secondary" onClick={() => startEdit(null, false)}>
+                  Batal
+                </Button>
+                <Button loading={saving} onClick={save} className="px-6">
+                  {editing ? 'Simpan Perubahan' : 'Simpan Supplier'}
                 </Button>
               </div>
             </div>
+          </Card>
+        ) : (
+          <Card title={viewing ? `Riwayat pasokan — ${viewing.supplier_name}` : 'Riwayat pasokan'}>
+            {viewing ? (
+              <SupplierMaterials key={viewing.id} supplierId={viewing.id} />
+            ) : (
+              <p className="py-6 text-center text-sm text-ink-muted">Klik "Lihat" pada daftar supplier untuk melihat riwayat pasokannya.</p>
+            )}
           </Card>
         )}
       </div>
     </div>
   );
+}
+
+/** Label ketentuan pembayaran di daftar (KONTRAK T-10). */
+function paymentLabel(s: Supplier): string {
+  if (s.payment_term === 'LUNAS_AWAL') return 'Lunas di awal';
+  if (s.payment_term === 'DP') return 'DP';
+  return `Tempo ${s.payment_term_days} hari`;
 }
 
 function SupplierMaterials({ supplierId }: { supplierId: string }) {

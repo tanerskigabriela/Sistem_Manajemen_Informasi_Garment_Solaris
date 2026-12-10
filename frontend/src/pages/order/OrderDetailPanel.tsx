@@ -40,6 +40,8 @@ export default function OrderDetailPanel({ id, onChanged }: { id: string; onChan
 
   const canWithdraw = role === 'MARKETING' && o.status === 'MENUNGGU_PERSETUJUAN';
   const canCancel = role === 'PIMPINAN' && (o.status === 'DISETUJUI' || o.status === 'DALAM_PRODUKSI');
+  // KONTRAK 15.5 dan 15.7: Konfirmasi Order untuk Marketing dan Pimpinan setelah order disetujui
+  const canConfirm = showPrice && ['DISETUJUI', 'DALAM_PRODUKSI', 'SELESAI'].includes(o.status);
 
   async function withdraw() {
     if (!reason.trim()) {
@@ -104,14 +106,19 @@ export default function OrderDetailPanel({ id, onChanged }: { id: string; onChan
   return (
     <div className="space-y-4">
       {/* 3. Judul detail */}
-      <div>
-        <h2 className="text-xl font-semibold text-ink">
-          {o.order_code} · {o.buyer_name} · {o.scheme}
-        </h2>
-        <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-          <Badge status={o.status} />
-          Deadline {formatDate(o.deadline)} · {formatStatus(o.level_code)} · batas reject {formatPercent(o.reject_limit_pct)} · sanksi: {o.late_penalty}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold text-ink">
+            {o.order_code} · {o.buyer_name} · {o.scheme}
+          </h2>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+            <Badge status={o.status} />
+            Deadline {formatDate(o.deadline)} · {formatStatus(o.level_code)} · batas reject {formatPercent(o.reject_limit_pct)} · sanksi: {o.late_penalty}
+          </p>
+        </div>
+        {canConfirm && (
+          <Button onClick={() => navigate(`/order/${id}/konfirmasi`)}>Konfirmasi Order</Button>
+        )}
       </div>
 
       {flash && <Alert variant="success" message={flash} onClose={() => setFlash(null)} />}

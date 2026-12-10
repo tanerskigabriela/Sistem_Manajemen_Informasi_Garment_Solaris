@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Alert,
   Badge,
   Button,
   Input,
   Modal,
+  PageHeader,
   Select,
   Table,
   Toggle,
@@ -81,7 +83,12 @@ function getAccountStatusCode(row: UserRecord): string {
  */
 export default function UsersPage() {
   const { user: currentUser } = useAuth();
-  const [activeTab, setActiveTab] = useState<UsersTab>('accounts');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab: UsersTab =
+    searchParams.get('tab') === 'reset' ? 'reset-requests' : 'accounts';
+  const setActiveTab = (tab: UsersTab) => {
+    setSearchParams(tab === 'reset-requests' ? { tab: 'reset' } : {});
+  };
 
   // State daftar akun
   const [users, setUsers] = useState<UserRecord[]>([]);
@@ -593,27 +600,20 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-5">
-      {/* Header Layar */}
-      <div>
-        <h1 className="font-display text-[28px] font-semibold leading-tight text-ink sm:text-[32px]">
-          Manajemen Pengguna
-        </h1>
-        <p className="mt-1 text-[13px] font-medium text-ink-muted">
-          SCR-03 · Kelola akun pengguna internal, peran, kunci akun, reset
-          password, dan status aktif
-        </p>
-      </div>
+      <PageHeader
+        title="Manajemen Pengguna"
+        subtitle="Kelola akun dan peran pengguna"
+      />
 
-      {/* Tab Navigasi SCR-03 (Daftar Akun & Permintaan Reset) */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-line pb-2">
+      <div className="flex items-center gap-6 border-b border-line">
         <button
           type="button"
           onClick={() => setActiveTab('accounts')}
           className={[
-            'cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold transition-colors',
+            'cursor-pointer border-b-2 pb-2.5 text-[13.5px] transition-colors',
             activeTab === 'accounts'
-              ? 'bg-sidebar-active text-ink shadow-[inset_0_-2px_0_0_var(--color-brand)]'
-              : 'text-ink-muted hover:bg-sidebar-hover hover:text-ink',
+              ? 'border-brand font-bold text-ink'
+              : 'border-transparent font-medium text-ink-muted hover:text-ink',
           ].join(' ')}
         >
           Daftar Akun
@@ -623,18 +623,13 @@ export default function UsersPage() {
           type="button"
           onClick={() => setActiveTab('reset-requests')}
           className={[
-            'inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors',
+            'cursor-pointer border-b-2 pb-2.5 text-[13.5px] transition-colors',
             activeTab === 'reset-requests'
-              ? 'bg-sidebar-active text-ink shadow-[inset_0_-2px_0_0_var(--color-brand)]'
-              : 'text-ink-muted hover:bg-sidebar-hover hover:text-ink',
+              ? 'border-brand font-bold text-ink'
+              : 'border-transparent font-medium text-ink-muted hover:text-ink',
           ].join(' ')}
         >
-          <span>Permintaan Reset</span>
-          {pendingResetCount > 0 && (
-            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-[11px] font-bold text-white">
-              {pendingResetCount}
-            </span>
-          )}
+          Permintaan Reset{pendingResetCount > 0 ? ` (${pendingResetCount})` : ''}
         </button>
       </div>
 
@@ -650,7 +645,7 @@ export default function UsersPage() {
         /* Layout 2 Kolom sesuai mockup FSD Gambar 3.3 */
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Kolom Kiri: Daftar Akun */}
-          <section className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6 lg:col-span-8">
+          <section className="space-y-4 rounded-none border border-line bg-surface p-5 sm:p-6 lg:col-span-8">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <h2 className="font-display text-[21px] font-semibold text-ink">
                 Daftar Akun
@@ -707,7 +702,7 @@ export default function UsersPage() {
           </section>
 
           {/* Kolom Kanan: Tambah Akun (KONTRAK v2 — pilih karyawan) */}
-          <section className="h-fit rounded-2xl border border-line bg-surface p-5 sm:p-6 lg:col-span-4">
+          <section className="h-fit rounded-none border border-line bg-surface p-5 sm:p-6 lg:col-span-4">
             <h2 className="font-display text-[21px] font-semibold text-ink">
               Tambah Akun
             </h2>
@@ -796,7 +791,7 @@ export default function UsersPage() {
         </div>
       ) : (
         /* Tab Permintaan Reset Password (FSD SCR-03 nomor ⑪) */
-        <section className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+        <section className="space-y-4 rounded-none border border-line bg-surface p-5 sm:p-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="font-display text-[21px] font-semibold text-ink">
@@ -804,7 +799,7 @@ export default function UsersPage() {
               </h2>
               <p className="mt-0.5 text-xs text-ink-muted">
                 Daftar permintaan reset password dari pengguna melalui halaman
-                Lupa Password (SCR-19).
+                Lupa Password.
               </p>
             </div>
 

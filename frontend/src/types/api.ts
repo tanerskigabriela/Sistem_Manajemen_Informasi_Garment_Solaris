@@ -7,6 +7,8 @@ export type RoleCode =
   | 'SPV'
   | 'QC';
 
+export type AccessType = 'RSI' | 'SMBD';
+
 export interface PaginationMeta {
   current_page: number;
   per_page: number;
@@ -35,6 +37,7 @@ export interface ApiErrorResponse {
 
 export interface MenuItem {
   code: string;
+  group?: string;
   label: string;
   path: string;
 }

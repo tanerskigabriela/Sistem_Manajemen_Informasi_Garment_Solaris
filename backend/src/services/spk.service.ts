@@ -26,6 +26,9 @@ const SUBMIT_ERRORS: Record<string, AppError> = {
   INVALID_SIZES: new AppError(422, 'ERR-VAL-02', 'Nilai harus lebih dari 0.', [
     { field: 'sizes', message: 'Ukuran harus sesuai ukuran style, tidak ganda, dan jumlahnya lebih dari 0.' },
   ]),
+  SIZE_EXCEEDS: new AppError(422, 'ERR-VAL-02', 'Jumlah ukuran melebihi sisa order.', [
+    { field: 'sizes', message: 'Jumlah tiap ukuran tidak boleh melebihi sisa order ukuran itu.' },
+  ]),
 };
 
 /** Hasil @result dari sp_decide_spk -> error FSD-2.11. */

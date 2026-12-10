@@ -72,6 +72,22 @@ export interface OrderHistoryRow {
   changed_at: Date;
 }
 
+// Data tambahan untuk dokumen Konfirmasi Order (KONTRAK 15.7)
+export interface ConfirmationInfo {
+  buyer_type: string;
+  country_code: string;
+  country_name: string | null;
+  contact_name: string;
+  phone: string;
+  email: string | null;
+  address: string;
+  city: string;
+  tax_id_no: string | null;
+  payment_term_days: number;
+  level_name: string;
+  destination_country_name: string | null;
+}
+
 export interface CreateOrderResult {
   order_id: string | null;
   order_code: string | null;
@@ -200,6 +216,23 @@ export class OrderRepository extends BaseRepository<OrderHeader> {
         WHERE h.order_id = @order_id
         ORDER BY h.changed_at, h.id`);
     return result.recordset;
+  }
+
+  async findConfirmationInfo(orderId: string): Promise<ConfirmationInfo | null> {
+    const pool = await this.getPool();
+    const result = await pool
+      .request()
+      .input("order_id", sql.UniqueIdentifier, orderId).query<ConfirmationInfo>(`
+        SELECT b.buyer_type, b.country_code, c.country_name, b.contact_name, b.phone,
+               b.email, b.address, b.city, b.tax_id_no, b.payment_term_days,
+               l.level_name, dc.country_name AS destination_country_name
+        FROM garment.orders o
+        JOIN garment.buyers b ON b.id = o.buyer_id
+        LEFT JOIN garment.countries c ON c.country_code = b.country_code
+        JOIN garment.order_levels l ON l.level_code = o.level_code
+        LEFT JOIN garment.countries dc ON dc.country_code = o.destination_country
+        WHERE o.id = @order_id`);
+    return result.recordset[0] ?? null;
   }
 
   async create(

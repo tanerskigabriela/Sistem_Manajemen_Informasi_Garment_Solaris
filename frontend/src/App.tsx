@@ -20,6 +20,7 @@ import DeliveryNotePage from './pages/order/DeliveryNotePage';
 import OrderDetailPage, {
   OrderLinkRedirect,
 } from './pages/order/OrderDetailPage';
+import OrderConfirmationPage from './pages/order/OrderConfirmationPage';
 import OrderListPage from './pages/order/OrderListPage';
 import OrderNewPage from './pages/order/OrderNewPage';
 import PriceHistoryPage from './pages/order/PriceHistoryPage';
@@ -32,6 +33,8 @@ import QcPage from './pages/produksi/QcPage';
 import { PersetujuanPage } from './pages/produksi/SpkApprovalTab';
 import SpkPage from './pages/produksi/SpkPage';
 import SupplierPage from './pages/produksi/SupplierPage';
+import PublicAboutPage from './pages/publik/PublicAboutPage';
+import PublicHomePage from './pages/publik/PublicHomePage';
 
 export default function App() {
   return (
@@ -39,6 +42,9 @@ export default function App() {
       <AuthProvider>
         <Routes>
           {/* Publik — SCR-01 & SCR-19 */}
+          {/* Beranda dan Tentang publik sebelum login (KONTRAK K-18, 15.8, SCR-28) */}
+          <Route path="/" element={<PublicHomePage />} />
+          <Route path="/tentang" element={<PublicAboutPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/lupa-password" element={<ForgotPasswordPage />} />
 
@@ -66,6 +72,10 @@ export default function App() {
               >
                 <Route path="/buyer" element={<BuyerPage />} />
                 <Route path="/riwayat-harga" element={<PriceHistoryPage />} />
+                <Route
+                  path="/order/:id/konfirmasi"
+                  element={<OrderConfirmationPage />}
+                />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={['MARKETING']} />}>
@@ -149,7 +159,6 @@ export default function App() {
           </Route>
 
           {/* Fallback */}
-          <Route path="/" element={<Navigate to="/beranda" replace />} />
           <Route path="*" element={<Navigate to="/beranda" replace />} />
         </Routes>
       </AuthProvider>

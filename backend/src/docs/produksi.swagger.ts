@@ -245,6 +245,7 @@ export const produksiPaths = {
           enum: ['MENUNGGU_PERSETUJUAN', 'DISETUJUI', 'DITOLAK'],
         }),
         queryParam('order_id', uuid),
+        queryParam('line_id', uuid),
         queryParam('page', { type: 'integer', default: 1 }),
         queryParam('per_page', { type: 'integer', default: 10 }),
       ],
@@ -349,7 +350,7 @@ export const produksiPaths = {
       }),
       responses: created('Progres berhasil disimpan. Mengembalikan cumulative_done dan remaining', {
         '404': 'ERR-SYS-02 SPK tidak ditemukan.',
-        '409': 'ERR-PRG-01 SPK belum disetujui/order dibatalkan | ERR-PRG-02 Data tanggal ini sudah ada',
+        '409': 'ERR-PRG-01 SPK belum disetujui | ERR-ORD-05 Order final | ERR-PRG-02 Data tanggal ini sudah ada',
         '422': 'ERR-PRG-03 Melebihi lolos QC tahap sebelumnya | ERR-PRG-04 Keterangan selisih Cutting | ERR-VAL-09 Negatif',
       }),
     },
@@ -369,7 +370,7 @@ export const produksiPaths = {
       }),
       responses: responses('Progres berhasil diubah.', {
         '404': 'ERR-SYS-02 Data progres tidak ditemukan.',
-        '409': 'ERR-PRG-01',
+        '409': 'ERR-PRG-01 | ERR-ORD-05',
         '422': 'ERR-PRG-03 | ERR-PRG-04 | ERR-QC-01 di bawah lolos QC | ERR-VAL-09',
       }),
     },
@@ -414,7 +415,7 @@ export const produksiPaths = {
       }),
       responses: created('Hasil QC berhasil disimpan. Mengembalikan tidak lolos, % dan status batas reject', {
         '404': 'ERR-SYS-02 SPK tidak ditemukan.',
-        '409': 'ERR-PRG-01 SPK belum disetujui/order dibatalkan',
+        '409': 'ERR-PRG-01 SPK belum disetujui | ERR-ORD-05 Order final',
         '422': 'ERR-QC-01 Lolos > selesai | ERR-QC-02 Packing | ERR-VAL-09 | ERR-VAL-02 sampel/cacat',
       }),
     },

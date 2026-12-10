@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Alert, Button, Input, Select, Textarea } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { STAGES, produksiApi, type ProgressEntry, type StageCode, type StageSummary } from '../../lib/api/produksi';
@@ -8,8 +9,9 @@ import { MSG_NON_NEGATIVE, nonNegativeNumber, required, validateForm } from '../
 import { Card, DataTable, PageHeader, today, useLoad, type Col } from '../order/shared';
 import { integerNumber, spkLabel, toNumber, useApprovedSpk } from './common';
 
-// SCR-12 Progres Harian (FSD-2.12, mockup Gambar 3.12).
-// Supervisor mencatat; PPIC, Pimpinan, dan QC hanya melihat panel sisa pekerjaan.
+// SCR-12 Progres Harian (FSD-2.12, KONTRAK 15.5, mockup revisi 7).
+// Supervisor: pilih SPK, form Catat progres hari ini, ringkasan, riwayat dengan tombol Ubah.
+// PPIC dan QC: pilih SPK, ringkasan, dan riwayat saja (hanya lihat).
 // Satu data per SPK–tahap–tanggal (RB-36). Data yang sudah ada diubah lewat "Ubah Data Lama" (AF-2).
 
 const MSG_VARIANCE = 'Keterangan selisih Cutting wajib diisi.';
@@ -19,8 +21,16 @@ export default function ProgresPage() {
   const canRecord = user?.role_code === 'SPV';
 
   const spkList = useApprovedSpk();
-  const [spkId, setSpkId] = useState('');
+  // `?spk={id}` dari tombol di Beranda langsung memilih SPK itu (KONTRAK 15.4)
+  const [params] = useSearchParams();
+  const [spkId, setSpkId] = useState(() => params.get('spk') ?? '');
   const view = useLoad(() => (spkId ? produksiApi.progress(spkId) : Promise.resolve(null)), [spkId]);
+
+  // Tanpa pilihan dari Beranda, SPK pertama langsung terpilih supaya ringkasan langsung tampil
+  useEffect(() => {
+    const first = spkList.data?.rows[0];
+    if (!spkId && first) setSpkId(first.spk_id);
+  }, [spkList.data, spkId]);
 
   const [stage, setStage] = useState<StageCode>('CUTTING');
   const [workDate, setWorkDate] = useState(today());
@@ -142,112 +152,116 @@ export default function ProgresPage() {
 
   return (
     <div>
-      <PageHeader code="SCR-12" title="Progres Harian" subtitle="Formulir yang sama untuk seluruh tahap" />
+      <PageHeader
+        title="Progres Harian"
+        subtitle={canRecord ? 'Catat hasil produksi harian per tahap' : 'Pantau progres produksi (hanya lihat)'}
+      />
 
       {flash && <Alert className="mb-4" variant="success" message={flash} onClose={() => setFlash(null)} />}
-      {formError && (
-        <Alert className="mb-4" variant="danger" message={formError}>
-          {duplicate && (
-            <Button size="sm" variant="secondary" className="mt-2" onClick={() => editEntry(duplicate)}>
-              Ubah Data Lama
-            </Button>
-          )}
-        </Alert>
-      )}
       {spkList.error && <Alert className="mb-4" variant="danger" title="Gagal memuat SPK" message={spkList.error} onRetry={spkList.reload} />}
 
-      <Card className="mb-5" title={editing ? `Ubah Progres · ${editing.stage_name} ${formatDate(editing.work_date)}` : undefined}>
-        <div className="grid gap-4 md:grid-cols-[2fr_1fr_1fr_1fr]">
-          {/* 1-4 */}
-          <Select
-            label="SPK (order – style)"
-            required
-            placeholder={spkList.loading ? 'Memuat...' : 'Pilih SPK'}
-            value={spkId}
-            onChange={(e) => {
-              setSpkId(e.target.value);
-              resetForm();
-            }}
-            options={(spkList.data?.rows ?? []).map((s) => ({ value: s.spk_id, label: spkLabel(s) }))}
-            error={errors.spk}
-          />
-          <Select
-            label="Tahap"
-            required
-            disabled={!canRecord || Boolean(editing)}
-            value={stage}
-            onChange={(e) => setStage(e.target.value as StageCode)}
-            options={STAGES.map((s) => ({ value: s, label: formatStatus(s) }))}
-          />
-          <Input
-            label="Tanggal"
-            required
-            type="date"
-            disabled={!canRecord || Boolean(editing)}
-            value={workDate}
-            onChange={(e) => setWorkDate(e.target.value)}
-            error={errors.work_date}
-          />
-          <Input
-            label="Jumlah selesai"
-            required
-            type="number"
-            min={0}
-            disabled={!canRecord}
-            value={qty}
-            onChange={(e) => setQty(e.target.value)}
-            error={errors.qty_done}
-            hint={stageRow && stage !== 'CUTTING' ? `Maksimum kumulatif ${formatNumber(stageRow.max_allowed)} (lolos QC tahap sebelumnya)` : undefined}
-          />
-        </div>
+      <Select
+        label="SPK (order – style)"
+        containerClassName="mb-5 max-w-xl"
+        placeholder={spkList.loading ? 'Memuat...' : (spkList.data?.rows.length ?? 0) === 0 ? 'Belum ada SPK aktif' : 'Pilih SPK'}
+        value={spkId}
+        onChange={(e) => {
+          setSpkId(e.target.value);
+          resetForm();
+        }}
+        options={(spkList.data?.rows ?? []).map((s) => ({ value: s.spk_id, label: spkLabel(s) }))}
+        error={errors.spk}
+      />
 
-        <div className="mt-4 grid gap-4 md:grid-cols-[3fr_1fr] md:items-start">
-          {/* 5. Keterangan selisih Cutting — muncul otomatis */}
-          {stage === 'CUTTING' && needNote ? (
+      {canRecord && spkId && (
+        <Card className="mb-5" title={editing ? `Ubah progres · ${editing.stage_name} ${formatDate(editing.work_date)}` : 'Catat progres hari ini'}>
+          {formError && (
+            <Alert className="mb-4" variant="danger" message={formError}>
+              {duplicate && (
+                <Button size="sm" variant="secondary" className="mt-2" onClick={() => editEntry(duplicate)}>
+                  Ubah Data Lama
+                </Button>
+              )}
+            </Alert>
+          )}
+          <div className="grid gap-4 md:grid-cols-3">
+            <Select
+              label="Tahap"
+              required
+              disabled={Boolean(editing)}
+              value={stage}
+              onChange={(e) => setStage(e.target.value as StageCode)}
+              options={STAGES.map((s) => ({ value: s, label: formatStatus(s) }))}
+            />
+            <Input
+              label="Tanggal"
+              required
+              type="date"
+              disabled={Boolean(editing)}
+              value={workDate}
+              onChange={(e) => setWorkDate(e.target.value)}
+              error={errors.work_date}
+            />
+            <Input
+              label="Jumlah selesai"
+              required
+              type="number"
+              min={0}
+              value={qty}
+              onChange={(e) => setQty(e.target.value)}
+              error={errors.qty_done}
+              hint={
+                stageRow
+                  ? stage === 'CUTTING'
+                    ? `Jumlah SPK ${formatNumber(data?.total_qty ?? 0)}, sudah dipotong ${formatNumber(stageRow.cumulative_done)}`
+                    : `Maksimum kumulatif ${formatNumber(stageRow.max_allowed)} (lolos QC tahap sebelumnya)`
+                  : undefined
+              }
+            />
+          </div>
+
+          {/* Keterangan selisih Cutting: hanya muncul bila hasil Cutting berbeda dari jumlah SPK (RB-38) */}
+          {stage === 'CUTTING' && needNote && (
             <Textarea
               label="Keterangan selisih Cutting"
               required
+              containerClassName="mt-4"
+              placeholder="Tulis di sini…"
               maxLength={300}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               error={errors.variance_note}
               hint={`Kumulatif Cutting ${formatNumber(cuttingAfter ?? 0)} berbeda dari jumlah SPK ${formatNumber(data?.total_qty ?? 0)}.`}
             />
-          ) : (
-            <div />
           )}
-          {/* 6. Simpan */}
-          {canRecord && (
-            <div className="flex justify-end gap-2 md:pt-6">
-              {editing && (
-                <Button variant="secondary" onClick={resetForm}>
-                  Batal
-                </Button>
-              )}
-              <Button className="px-8" loading={saving} disabled={!spkId} onClick={save}>
-                Simpan
-              </Button>
-            </div>
-          )}
-        </div>
-        {!canRecord && <p className="mt-3 text-xs text-ink-muted">Hanya Supervisor yang dapat mencatat progres. Anda dapat melihat sisa pekerjaan per tahap.</p>}
-      </Card>
 
-      {/* 7. Panel sisa pekerjaan */}
-      {spkId && (
+          <div className="mt-4 flex justify-end gap-2">
+            {editing && (
+              <Button variant="secondary" onClick={resetForm}>
+                Batal
+              </Button>
+            )}
+            <Button className="px-6" loading={saving} onClick={save}>
+              {editing ? 'Simpan Perubahan' : 'Simpan Progres'}
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {spkId ? (
         <>
-          <Card className="mb-5" title={data ? `${data.spk_no} · ${data.item_code} · ${data.color}` : 'Sisa pekerjaan'}>
+          <Card className="mb-5" title={data ? `Ringkasan ${data.spk_no} · ${formatNumber(data.total_qty)} pcs` : 'Ringkasan'}>
             <DataTable
               columns={panelColumns}
               rows={data?.stages ?? []}
               rowKey={(s) => s.stage_code}
-              selectedKey={stage}
+              selectedKey={canRecord ? stage : undefined}
               loading={view.loading}
               error={view.error}
               onRetry={view.reload}
             />
           </Card>
-          <Card title="Riwayat pencatatan">
+          <Card title="Riwayat progres">
             <DataTable
               columns={entryColumns}
               rows={data?.entries ?? []}
@@ -260,6 +274,10 @@ export default function ProgresPage() {
             />
           </Card>
         </>
+      ) : (
+        !spkList.loading && (
+          <p className="text-sm text-ink-muted">Belum ada SPK yang disetujui untuk dicatat progresnya.</p>
+        )
       )}
     </div>
   );
