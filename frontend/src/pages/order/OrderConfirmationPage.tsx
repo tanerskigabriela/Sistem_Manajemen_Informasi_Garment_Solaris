@@ -30,6 +30,19 @@ function prettyNumber(digits: string): string {
   return `+62 ${rest.slice(0, 3)}-${rest.slice(3, 7)}-${rest.slice(7)}`.replace(/-$/, '');
 }
 
+// Nama file PDF bawaan Chrome diambil dari document.title saat dialog cetak dibuka,
+// jadi judul diganti sementara menjadi kode order lalu dikembalikan setelah dialog ditutup.
+function printAsFile(fileName: string) {
+  const original = document.title;
+  const restore = () => {
+    document.title = original;
+    window.removeEventListener('afterprint', restore);
+  };
+  window.addEventListener('afterprint', restore);
+  document.title = fileName;
+  window.print();
+}
+
 export default function OrderConfirmationPage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
@@ -66,7 +79,7 @@ export default function OrderConfirmationPage() {
               >
                 ← Detail order
               </Link>
-              <Button variant="secondary" onClick={() => window.print()}>
+              <Button variant="secondary" onClick={() => printAsFile(`Konfirmasi-Order-${c.order_code}`)}>
                 Cetak / Simpan PDF
               </Button>
               {waLink ? (
