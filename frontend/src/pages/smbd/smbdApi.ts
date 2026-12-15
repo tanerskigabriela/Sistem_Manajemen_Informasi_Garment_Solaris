@@ -22,6 +22,7 @@ export interface CrudColumn {
   options?: string;
   readOnlyOnEdit?: boolean;
   hideInList?: boolean;
+  displayField?: string;
   auto?: 'factory' | 'employee';
 }
 

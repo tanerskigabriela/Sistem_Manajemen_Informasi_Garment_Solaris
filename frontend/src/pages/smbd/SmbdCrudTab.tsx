@@ -4,6 +4,7 @@ import {
   useMemo,
   useState,
   type FormEvent,
+  type ReactNode,
 } from 'react';
 import {
   Alert,
@@ -85,9 +86,11 @@ function FilterSelect({
 
 export interface SmbdCrudTabProps {
   config: CrudConfig;
+  note?: string;
+  footer?: ReactNode;
 }
 
-export function SmbdCrudTab({ config }: SmbdCrudTabProps) {
+export function SmbdCrudTab({ config, note, footer }: SmbdCrudTabProps) {
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [meta, setMeta] = useState<PaginationMeta>({
     current_page: 1,
@@ -178,6 +181,8 @@ export function SmbdCrudTab({ config }: SmbdCrudTabProps) {
         init[col.name] = Boolean(raw);
       } else if (col.type === 'date' && typeof raw === 'string') {
         init[col.name] = raw.slice(0, 10);
+      } else if (col.type === 'time' && typeof raw === 'string') {
+        init[col.name] = raw.includes('T') ? raw.slice(11, 16) : raw.slice(0, 5);
       } else {
         init[col.name] = raw ?? '';
       }
@@ -265,7 +270,7 @@ export function SmbdCrudTab({ config }: SmbdCrudTabProps) {
   };
 
   const renderCell = (col: CrudColumn, row: Record<string, unknown>) => {
-    const val = row[col.name];
+    const val = row[col.displayField ?? col.name];
     if (col.name === 'is_active') {
       return (
         <Badge tone={val ? 'success' : 'neutral'}>
@@ -281,12 +286,16 @@ export function SmbdCrudTab({ config }: SmbdCrudTabProps) {
     if (col.type === 'date' && typeof val === 'string') {
       return val.slice(0, 10);
     }
+    if (col.type === 'time' && typeof val === 'string') {
+      return val.includes('T') ? val.slice(11, 16) : val.slice(0, 5);
+    }
     if (val === null || val === undefined || val === '') return '—';
     return String(val);
   };
 
   return (
     <Card className="space-y-4">
+      {note && <Alert variant="info" message={note} />}
       {errorMsg && (
         <Alert
           variant="danger"
@@ -458,6 +467,8 @@ export function SmbdCrudTab({ config }: SmbdCrudTabProps) {
           </Button>
         </div>
       </div>
+
+      {footer && <div className="pt-2 border-t border-line">{footer}</div>}
 
       <Modal
         open={modalOpen}

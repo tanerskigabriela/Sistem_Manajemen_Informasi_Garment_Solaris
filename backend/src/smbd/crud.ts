@@ -319,12 +319,36 @@ export function createCrudRouter(cfg: CrudConfig): Router {
 
           const colsSql = insertCols.map((c) => `[${c}]`).join(', ');
           const valsSql = insertCols.map((_, idx) => `@v_${idx}`).join(', ');
-          const resInsert = await request.query(`
-            INSERT INTO ${cfg.table} (${colsSql})
-            OUTPUT INSERTED.*
-            VALUES (${valsSql});
-          `);
-          const row = resInsert.recordset[0] as Record<string, unknown>;
+          const hasAllPkInPayload = cfg.pk.every(
+            (pkCol) => payload[pkCol] !== undefined && payload[pkCol] !== null && payload[pkCol] !== '',
+          );
+
+          let row: Record<string, unknown>;
+          if (hasAllPkInPayload) {
+            await request.query(`
+              INSERT INTO ${cfg.table} (${colsSql})
+              VALUES (${valsSql});
+            `);
+            const pkValsForSelect = cfg.pk.map((pkCol) => String(payload[pkCol]));
+            const selReq = new sql.Request(tx);
+            const selWhere = buildPkWhere(selReq, cfg, pkValsForSelect, colMap);
+            const selRes = await selReq.query(
+              `SELECT * FROM ${cfg.table} WHERE ${selWhere};`,
+            );
+            row = selRes.recordset[0] as Record<string, unknown>;
+          } else {
+            const pkCol = cfg.pk[0];
+            const resInsert = await request.query(`
+              DECLARE @new_pk TABLE (pk_val UNIQUEIDENTIFIER);
+              INSERT INTO ${cfg.table} (${colsSql})
+              OUTPUT INSERTED.[${pkCol}] INTO @new_pk (pk_val)
+              VALUES (${valsSql});
+              SELECT t.*
+              FROM ${cfg.table} t
+              JOIN @new_pk n ON t.[${pkCol}] = n.pk_val;
+            `);
+            row = resInsert.recordset[0] as Record<string, unknown>;
+          }
           const pkValues = cfg.pk.map((k) => String(row[k] ?? ''));
 
           await logActivity(tx, {
@@ -380,8 +404,8 @@ export function createCrudRouter(cfg: CrudConfig): Router {
             const updRes = await updReq.query(`
               UPDATE ${cfg.table}
               SET [is_active] = @is_active
-              OUTPUT INSERTED.*
               WHERE ${updWhere};
+              SELECT * FROM ${cfg.table} WHERE ${updWhere};
             `);
             const row = updRes.recordset[0] as Record<string, unknown>;
 
@@ -470,8 +494,8 @@ export function createCrudRouter(cfg: CrudConfig): Router {
           const updRes = await updReq.query(`
             UPDATE ${cfg.table}
             SET ${setSql}
-            OUTPUT INSERTED.*
             WHERE ${updWhere};
+            SELECT * FROM ${cfg.table} WHERE ${updWhere};
           `);
           const row = updRes.recordset[0] as Record<string, unknown>;
 
