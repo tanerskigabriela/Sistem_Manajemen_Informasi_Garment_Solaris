@@ -114,9 +114,11 @@ router.post(
           .query(`
             INSERT INTO garment.employment_contracts
               (employee_id, contract_seq, contract_type, contract_document_no, base_salary, start_date, finish_date, status)
-            OUTPUT INSERTED.*
             VALUES
               (@employee_id, @contract_seq, @contract_type, @contract_document_no, @base_salary, @start_date, @finish_date, @status);
+            SELECT *
+            FROM garment.employment_contracts
+            WHERE employee_id = @employee_id AND contract_seq = @contract_seq;
           `);
 
         const row = insRes.recordset[0] as Record<string, unknown>;

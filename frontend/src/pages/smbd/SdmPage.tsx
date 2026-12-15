@@ -144,7 +144,9 @@ function PenggajianTab() {
   const [modalOpen, setModalOpen] = useState(false);
   const [bankAccountId, setBankAccountId] = useState('');
   const [markPaid, setMarkPaid] = useState(false);
-  const [paidDate, setPaidDate] = useState(now.toISOString().slice(0, 10));
+  const [paidDate, setPaidDate] = useState(
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
+  );
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 

@@ -72,7 +72,10 @@ function JurnalListTab() {
 
   const [detail, setDetail] = useState<JournalDetail | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [journalDate, setJournalDate] = useState(new Date().toISOString().slice(0, 10));
+  const [journalDate, setJournalDate] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
   const [description, setDescription] = useState('');
   const [referenceType, setReferenceType] = useState('');
   const [referenceNo, setReferenceNo] = useState('');
