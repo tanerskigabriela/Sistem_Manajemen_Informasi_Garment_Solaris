@@ -58,6 +58,11 @@ export const optionsB: Record<string, OptionLoader> = {
       typeof req.query.order_id === 'string' && req.query.order_id.trim()
         ? req.query.order_id.trim()
         : null;
+    // order_id yang bukan UUID dianggap tidak punya surat jalan (bukan error 500).
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (orderId && !UUID_RE.test(orderId)) {
+      return Promise.resolve([]);
+    }
     if (orderId) {
       return queryOptions(
         `

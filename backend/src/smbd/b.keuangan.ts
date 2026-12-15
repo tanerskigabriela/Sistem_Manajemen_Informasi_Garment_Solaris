@@ -15,6 +15,14 @@ import { mapSmbdSqlError, SMBD_ERROR, smbdError } from './errors';
 
 const router = Router();
 
+const isUuid = (v: string): boolean => z.string().uuid().safeParse(v).success;
+
+/** Format UUID di parameter path dicek dulu supaya input asal tidak menjadi error 500. */
+function requireUuidParam(value: string, notFoundMessage: string): string {
+  if (!isUuid(value)) throw smbdError(SMBD_ERROR.NOT_FOUND, notFoundMessage);
+  return value;
+}
+
 function keuError(code: string, customMsg?: string): AppError {
   const def = B_ERRORS[code];
   return new AppError(def?.status ?? 422, code, customMsg ?? def?.message ?? 'Kesalahan keuangan.');
@@ -101,7 +109,7 @@ router.get('/invoices', async (req: Request, res: Response, next: NextFunction) 
 
 router.get('/invoices/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const id = req.params.id;
+    const id = requireUuidParam(req.params.id, 'Invoice tidak ditemukan.');
     const pool = await getPool('smbd');
     const headRes = await pool
       .request()
@@ -145,7 +153,8 @@ router.get('/invoices/:id', async (req: Request, res: Response, next: NextFuncti
 });
 
 const issueInvoiceSchema = z.object({
-  order_id: z.string().uuid('Order wajib dipilih.'),
+  // Untuk DENDA, order diambil dari data pembatalan sehingga order_id boleh kosong.
+  order_id: z.preprocess((v) => (v === '' ? null : v), z.string().uuid('Order wajib dipilih.').nullable().optional()),
   invoice_type: z.enum(['DP', 'PELUNASAN', 'DENDA']),
   subtotal: z.preprocess((v) => (v === '' || v === null || v === undefined ? null : Number(v)), z.number().nullable().optional()),
   discount: z.preprocess((v) => (v === '' || v === null || v === undefined ? 0 : Number(v)), z.number().min(0).default(0)),
@@ -153,6 +162,14 @@ const issueInvoiceSchema = z.object({
   due_date: z.preprocess((v) => (v === '' ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional()),
   shipment_id: z.preprocess((v) => (v === '' ? null : v), z.string().uuid().nullable().optional()),
   cancellation_id: z.preprocess((v) => (v === '' ? null : v), z.string().uuid().nullable().optional()),
+}).superRefine((v, ctx) => {
+  if (v.invoice_type === 'DENDA') {
+    if (!v.cancellation_id) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cancellation_id'], message: 'Pembatalan wajib dipilih untuk invoice denda.' });
+    }
+  } else if (!v.order_id) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['order_id'], message: 'Order wajib dipilih.' });
+  }
 });
 
 router.post('/invoices', async (req: Request, res: Response, next: NextFunction) => {
@@ -171,8 +188,25 @@ router.post('/invoices', async (req: Request, res: Response, next: NextFunction)
 
     const created = await withTransaction(async (tx) => {
       const actor = await getSmbdActor(tx, res);
+
+      // DENDA: order_id diambil dari pembatalan yang dipilih (order berstatus DIBATALKAN),
+      // karena order dibatalkan tidak muncul di pilihan orders-billable.
+      let orderId = d.order_id ?? null;
+      if (d.invoice_type === 'DENDA') {
+        const cancelRes = await new sql.Request(tx)
+          .input('cancellation_id', sql.UniqueIdentifier, d.cancellation_id)
+          .query<{ order_id: string }>(
+            `SELECT CAST(order_id AS VARCHAR(36)) AS order_id FROM garment.order_cancellations WHERE id = @cancellation_id;`,
+          );
+        const cancelOrderId = cancelRes.recordset[0]?.order_id ?? null;
+        if (!cancelOrderId || (orderId && orderId.toLowerCase() !== cancelOrderId.toLowerCase())) {
+          throw keuError('ERR-KEU-03');
+        }
+        orderId = cancelOrderId;
+      }
+
       const spRes = await new sql.Request(tx)
-        .input('order_id', sql.UniqueIdentifier, d.order_id)
+        .input('order_id', sql.UniqueIdentifier, orderId)
         .input('invoice_type', sql.VarChar(9), d.invoice_type)
         .input('subtotal', sql.Decimal(16, 2), d.subtotal ?? null)
         .input('discount', sql.Decimal(16, 2), d.discount ?? 0)
@@ -217,7 +251,7 @@ router.post('/invoices', async (req: Request, res: Response, next: NextFunction)
         action_type: ACTION_TYPE.TAMBAH,
         resource_type: 'garment.sales_invoices',
         resource_id: invoiceId,
-        new_values: { invoice_no: invoiceNo, order_id: d.order_id, invoice_type: d.invoice_type, subtotal: d.subtotal },
+        new_values: { invoice_no: invoiceNo, order_id: orderId, invoice_type: d.invoice_type, subtotal: d.subtotal },
         device,
         ip_address,
       });
@@ -492,7 +526,7 @@ const depositTaxSchema = z.object({
 
 router.patch('/taxes/:id/deposit', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const id = req.params.id;
+    const id = requireUuidParam(req.params.id, 'Data pajak tidak ditemukan.');
     const parsed = depositTaxSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       const errors: FieldError[] = parsed.error.issues.map((i) => ({
@@ -512,6 +546,9 @@ router.patch('/taxes/:id/deposit', async (req: Request, res: Response, next: Nex
         .query(`SELECT * FROM garment.taxes WHERE id = @id;`);
       const existing = findRes.recordset[0] as Record<string, unknown> | undefined;
       if (!existing) throw smbdError(SMBD_ERROR.NOT_FOUND, 'Data pajak tidak ditemukan.');
+      if (existing.status === 'DISETOR') {
+        throw smbdError(SMBD_ERROR.RULE_REJECTED, 'Pajak ini sudah disetor dan tidak dapat disetor ulang.');
+      }
 
       const updRes = await new sql.Request(tx)
         .input('id', sql.UniqueIdentifier, id)
@@ -520,8 +557,8 @@ router.patch('/taxes/:id/deposit', async (req: Request, res: Response, next: Nex
         .query(`
           UPDATE garment.taxes
           SET status = 'DISETOR', ntpn = @ntpn, deposit_date = @deposit_date
-          OUTPUT INSERTED.*
           WHERE id = @id;
+          SELECT * FROM garment.taxes WHERE id = @id;
         `);
       const row = updRes.recordset[0] as Record<string, unknown>;
 

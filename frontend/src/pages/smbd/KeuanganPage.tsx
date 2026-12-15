@@ -23,6 +23,14 @@ import { SmbdTabsPage } from './SmbdTabsPage';
 const fmtNum = (n: number) =>
   new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(n ?? 0));
 
+/** Tanggal hari ini menurut jam lokal (WIB), format YYYY-MM-DD. */
+function todayLocal(): string {
+  const d = new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
 interface InvoiceRow {
   id: string;
   invoice_no: string;
@@ -111,13 +119,14 @@ function InvoicesTab() {
     setSuccessMsg(null);
     try {
       const res = await smbdPost<{ invoice_id: string; invoice_no: string }>('/invoices', {
-        order_id: orderId,
+        // DENDA: order diambil backend dari pembatalan yang dipilih.
+        order_id: invoiceType === 'DENDA' ? null : orderId,
         invoice_type: invoiceType,
         subtotal: subtotal === '' ? null : Number(subtotal),
         discount: discount === '' ? 0 : Number(discount),
         vat_amount: vatAmount === '' ? null : Number(vatAmount),
         due_date: dueDate || null,
-        shipment_id: shipmentId || null,
+        shipment_id: invoiceType === 'DENDA' ? null : shipmentId || null,
         cancellation_id: invoiceType === 'DENDA' ? cancellationId || null : null,
       });
       setModalOpen(false);
@@ -301,24 +310,31 @@ function InvoicesTab() {
               label="Jenis Invoice"
               required
               value={invoiceType}
-              onChange={(e) => setInvoiceType(e.target.value)}
+              onChange={(e) => {
+                setInvoiceType(e.target.value);
+                setOrderId('');
+                setShipmentId('');
+                setCancellationId('');
+              }}
               options={[
                 { value: 'DP', label: 'DP' },
                 { value: 'PELUNASAN', label: 'PELUNASAN' },
                 { value: 'DENDA', label: 'DENDA' },
               ]}
             />
-            <Select
-              label="Order"
-              required
-              value={orderId}
-              onChange={(e) => {
-                setOrderId(e.target.value);
-                setShipmentId('');
-              }}
-              placeholder="-- Pilih Order --"
-              options={orderOptions}
-            />
+            {invoiceType !== 'DENDA' && (
+              <Select
+                label="Order"
+                required
+                value={orderId}
+                onChange={(e) => {
+                  setOrderId(e.target.value);
+                  setShipmentId('');
+                }}
+                placeholder="-- Pilih Order --"
+                options={orderOptions}
+              />
+            )}
             {invoiceType === 'DENDA' && (
               <Select
                 label="Pembatalan Disetujui"
@@ -329,13 +345,15 @@ function InvoicesTab() {
                 options={cancelOptions}
               />
             )}
-            <Select
-              label="Surat Jalan (opsional)"
-              value={shipmentId}
-              onChange={(e) => setShipmentId(e.target.value)}
-              placeholder="-- Tanpa Surat Jalan --"
-              options={shipmentOptions}
-            />
+            {invoiceType !== 'DENDA' && (
+              <Select
+                label="Surat Jalan (opsional)"
+                value={shipmentId}
+                onChange={(e) => setShipmentId(e.target.value)}
+                placeholder="-- Tanpa Surat Jalan --"
+                options={shipmentOptions}
+              />
+            )}
             <Input
               label={invoiceType === 'DENDA' ? 'Subtotal (kosong = otomatis denda)' : 'Subtotal'}
               type="number"
@@ -404,7 +422,7 @@ function PaymentsTab() {
   const [amount, setAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('TRANSFER');
   const [referenceNo, setReferenceNo] = useState('');
-  const [paidDate, setPaidDate] = useState(new Date().toISOString().slice(0, 10));
+  const [paidDate, setPaidDate] = useState(todayLocal());
   const [payStatus, setPayStatus] = useState('BERHASIL');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -671,7 +689,7 @@ function TaxesTab() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [depositing, setDepositing] = useState<TaxRow | null>(null);
   const [ntpn, setNtpn] = useState('');
-  const [depositDate, setDepositDate] = useState(new Date().toISOString().slice(0, 10));
+  const [depositDate, setDepositDate] = useState(todayLocal());
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 

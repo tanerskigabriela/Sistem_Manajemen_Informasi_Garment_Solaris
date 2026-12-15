@@ -276,6 +276,9 @@ router.put(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id;
+      if (!z.string().uuid().safeParse(id).success) {
+        throw smbdError(SMBD_ERROR.NOT_FOUND, 'Ekspedisi tidak ditemukan.');
+      }
       const parsed = transportModesSchema.safeParse(req.body ?? {});
       if (!parsed.success) {
         const errors: FieldError[] = parsed.error.issues.map((i) => ({
