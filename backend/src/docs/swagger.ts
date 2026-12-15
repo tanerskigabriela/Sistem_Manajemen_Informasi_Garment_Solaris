@@ -10,6 +10,7 @@ import {
   produksiSecuritySchemes,
   produksiTags,
 } from './produksi.swagger';
+import { smbdSwaggerPaths, smbdSwaggerTags } from './smbd.swagger';
 
 export const swaggerDocument = {
   openapi: '3.0.3',
@@ -34,6 +35,7 @@ export const swaggerDocument = {
     ...adminSwaggerTags,
     ...orderSwaggerTags,
     ...produksiTags,
+    ...smbdSwaggerTags,
   ],
   components: {
     securitySchemes: {
@@ -86,5 +88,6 @@ export const swaggerDocument = {
     ...adminSwaggerPaths,
     ...orderSwaggerPaths,
     ...produksiPaths,
+    ...smbdSwaggerPaths,
   },
 };
