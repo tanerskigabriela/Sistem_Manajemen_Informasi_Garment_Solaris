@@ -13,6 +13,8 @@ import { getSmbdActor } from './context';
 import { createCrudRouter } from './crud';
 import { mapSmbdSqlError, SMBD_ERROR, smbdError } from './errors';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const router = Router();
 
 // 1. Peralatan (equipment)
@@ -138,7 +140,9 @@ router.get('/maintenances', async (req: Request, res: Response, next: NextFuncti
       OFFSET @offset ROWS FETCH NEXT @per_page ROWS ONLY;
     `);
 
-    const todayStr = new Date().toISOString().slice(0, 10);
+    // tanggal lokal (WIB), bukan UTC
+    const nowD = new Date();
+    const todayStr = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}-${String(nowD.getDate()).padStart(2, '0')}`;
     const rows = dataRes.recordset.map((r: Record<string, unknown>) => {
       const dueStr = r.next_service_due ? new Date(String(r.next_service_due)).toISOString().slice(0, 10) : null;
       return {
@@ -237,7 +241,15 @@ const updateStatusSchema = z.object({
   status: z.enum(['DILAPORKAN', 'DIKERJAKAN', 'SELESAI']),
   corrective_action: z.preprocess((v) => (v === '' ? null : v), z.string().max(300).nullable().optional()),
   repair_cost: z.preprocess((v) => (v === '' || v === null || v === undefined ? null : Number(v)), z.number().min(0).nullable().optional()),
-  finish_date: z.preprocess((v) => (v === '' ? null : v), z.string().nullable().optional()),
+  finish_date: z.preprocess(
+    (v) => (v === '' ? null : v),
+    z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal selesai harus berformat YYYY-MM-DD.')
+      .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), 'Tanggal selesai tidak valid.')
+      .nullable()
+      .optional(),
+  ),
 });
 
 const ALLOWED_NEXT: Record<string, string> = {
@@ -248,6 +260,7 @@ const ALLOWED_NEXT: Record<string, string> = {
 router.patch('/maintenances/:id/status', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id;
+    if (!UUID_RE.test(id)) throw smbdError(SMBD_ERROR.NOT_FOUND, 'Data maintenance tidak ditemukan.');
     const parsed = updateStatusSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       const errors: FieldError[] = parsed.error.issues.map((i) => ({
@@ -287,13 +300,16 @@ router.patch('/maintenances/:id/status', async (req: Request, res: Response, nex
         throw new AppError(def.status, 'ERR-AST-01', def.message);
       }
 
-      // Pastikan finish_date tidak lebih awal dari reported_date (DATETIME2)
-      let finishDateVal: Date | null = null;
-      if (d.finish_date) {
-        finishDateVal =
-          d.finish_date.length === 10
-            ? new Date(`${d.finish_date}T23:59:59`)
-            : new Date(d.finish_date);
+      // finish_date (YYYY-MM-DD) disimpan sebagai pukul 23:59:59 hari itu, dihitung di SQL
+      // supaya tidak bergeser zona waktu. Tidak boleh sebelum tanggal laporan.
+      const finishDateVal = d.finish_date ?? null;
+      if (finishDateVal) {
+        const reportedDay = new Date(existing.reported_date).toISOString().slice(0, 10);
+        if (finishDateVal < reportedDay) {
+          throw smbdError(SMBD_ERROR.VALIDATION, undefined, [
+            { field: 'finish_date', message: 'Tanggal selesai tidak boleh sebelum tanggal laporan.' },
+          ]);
+        }
       }
 
       const updRes = await new sql.Request(tx)
@@ -301,13 +317,13 @@ router.patch('/maintenances/:id/status', async (req: Request, res: Response, nex
         .input('status', sql.VarChar(10), d.status)
         .input('corrective_action', sql.NVarChar(300), d.corrective_action ?? null)
         .input('repair_cost', sql.Decimal(16, 2), d.repair_cost ?? null)
-        .input('finish_date', sql.DateTime2(0), finishDateVal)
+        .input('finish_date', sql.VarChar(10), finishDateVal)
         .query(`
           UPDATE garment.maintenances
           SET status = @status,
               corrective_action = COALESCE(@corrective_action, corrective_action),
               repair_cost = COALESCE(@repair_cost, repair_cost),
-              finish_date = COALESCE(@finish_date, finish_date)
+              finish_date = COALESCE(DATEADD(SECOND, 86399, CAST(@finish_date AS DATETIME2(0))), finish_date)
           WHERE id = @id;
           SELECT * FROM garment.maintenances WHERE id = @id;
         `);

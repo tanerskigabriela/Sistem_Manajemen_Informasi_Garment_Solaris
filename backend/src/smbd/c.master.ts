@@ -5,6 +5,8 @@ import { sendSuccess } from '../utils/response';
 import { createCrudRouter } from './crud';
 import { mapSmbdSqlError, SMBD_ERROR, smbdError } from './errors';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const router = Router();
 
 // 1. Lini Produksi
@@ -137,6 +139,11 @@ router.get('/bom/requirement', async (req: Request, res: Response, next: NextFun
     if (!orderDetailId) {
       throw smbdError(SMBD_ERROR.VALIDATION, 'Parameter order_detail_id wajib diisi.', [
         { field: 'order_detail_id', message: 'Style order wajib dipilih.' },
+      ]);
+    }
+    if (!UUID_RE.test(orderDetailId)) {
+      throw smbdError(SMBD_ERROR.VALIDATION, undefined, [
+        { field: 'order_detail_id', message: 'Style order harus berupa UUID yang valid.' },
       ]);
     }
     const pool = await getPool('smbd');

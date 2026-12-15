@@ -3,6 +3,8 @@ import sql from 'mssql';
 import { getPool } from '../db/pool';
 import type { OptionItem, OptionLoader } from './options.a';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function queryOptions(
   sqlText: string,
   bind?: (req: sql.Request) => void,
@@ -80,7 +82,7 @@ export const optionsC: Record<string, OptionLoader> = {
       typeof req.query.po_id === 'string' && req.query.po_id.trim()
         ? req.query.po_id.trim()
         : null;
-    if (!poId) return Promise.resolve([]);
+    if (!poId || !UUID_RE.test(poId)) return Promise.resolve([]);
     return queryOptions(
       `
       SELECT CAST(poi.id AS VARCHAR(36)) AS value,

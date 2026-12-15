@@ -199,8 +199,13 @@ function PurchaseOrdersTab() {
                         size="sm"
                         variant="secondary"
                         onClick={async () => {
-                          const res = await smbdGet<PoDetail>(`/purchase-orders/${r.id}`);
-                          setDetail(res.data);
+                          setErrorMsg(null);
+                          try {
+                            const res = await smbdGet<PoDetail>(`/purchase-orders/${r.id}`);
+                            setDetail(res.data);
+                          } catch (err) {
+                            setErrorMsg(parseApiError(err).message);
+                          }
                         }}
                       >
                         Detail
@@ -538,11 +543,13 @@ function StocksTab() {
   const [warehouseId, setWarehouseId] = useState('');
   const [belowMin, setBelowMin] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const { options: warehouseOptions } = useOptions('warehouses');
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const params: Record<string, unknown> = {};
       if (type) params.type = type;
@@ -550,6 +557,8 @@ function StocksTab() {
       if (belowMin) params.below_minimum = '1';
       const res = await smbdGet<StockRow[]>('/stocks', params);
       setRows(res.data ?? []);
+    } catch (err) {
+      setLoadError(parseApiError(err).message);
     } finally {
       setLoading(false);
     }
@@ -561,6 +570,7 @@ function StocksTab() {
 
   return (
     <Card className="space-y-4">
+      {loadError && <Alert variant="danger" message={loadError} onClose={() => setLoadError(null)} />}
       <div className="flex flex-wrap items-end gap-3">
         <Select
           value={type}
@@ -652,6 +662,7 @@ interface MovementRow {
 function StockMovementsTab() {
   const [rows, setRows] = useState<MovementRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [movementType, setMovementType] = useState('MASUK');
   const [itemKind, setItemKind] = useState<'MATERIAL' | 'VARIANT'>('MATERIAL');
@@ -672,9 +683,12 @@ function StockMovementsTab() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await smbdGet<MovementRow[]>('/stock-movements', { per_page: 50 });
       setRows(res.data ?? []);
+    } catch (err) {
+      setLoadError(parseApiError(err).message);
     } finally {
       setLoading(false);
     }
@@ -691,8 +705,8 @@ function StockMovementsTab() {
     try {
       await smbdPost('/stock-movements', {
         movement_type: movementType,
-        from_location_id: fromLoc || null,
-        to_location_id: toLoc || null,
+        from_location_id: movementType === 'MASUK' ? null : fromLoc || null,
+        to_location_id: movementType === 'KELUAR' ? null : toLoc || null,
         material_id: itemKind === 'MATERIAL' ? materialId : null,
         variant_id: itemKind === 'VARIANT' ? variantId : null,
         batch_no: itemKind === 'MATERIAL' ? batchNo : null,
@@ -703,6 +717,8 @@ function StockMovementsTab() {
       setModalOpen(false);
       setQty('');
       setRefNo('');
+      setFromLoc('');
+      setToLoc('');
       await load();
     } catch (err) {
       setFormError(parseApiError(err).message);
@@ -713,6 +729,7 @@ function StockMovementsTab() {
 
   return (
     <Card className="space-y-4">
+      {loadError && <Alert variant="danger" message={loadError} onClose={() => setLoadError(null)} />}
       <div className="flex justify-end">
         <Button variant="primary" onClick={() => { setFormError(null); setModalOpen(true); }}>
           + Catat Mutasi (SP)
@@ -772,7 +789,11 @@ function StockMovementsTab() {
               label="Jenis Mutasi"
               required
               value={movementType}
-              onChange={(e) => setMovementType(e.target.value)}
+              onChange={(e) => {
+                setMovementType(e.target.value);
+                setFromLoc('');
+                setToLoc('');
+              }}
               options={['MASUK', 'KELUAR', 'PINDAH', 'PENYESUAIAN'].map((v) => ({ value: v, label: v }))}
             />
             <Select
@@ -823,6 +844,7 @@ interface StockCountRow {
 function StockOpnameTab() {
   const [rows, setRows] = useState<StockCountRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [locationId, setLocationId] = useState('');
   const [itemKind, setItemKind] = useState<'MATERIAL' | 'VARIANT'>('MATERIAL');
@@ -839,9 +861,12 @@ function StockOpnameTab() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await smbdGet<StockCountRow[]>('/stock-counts');
       setRows(res.data ?? []);
+    } catch (err) {
+      setLoadError(parseApiError(err).message);
     } finally {
       setLoading(false);
     }
@@ -875,6 +900,7 @@ function StockOpnameTab() {
 
   return (
     <Card className="space-y-4">
+      {loadError && <Alert variant="danger" message={loadError} onClose={() => setLoadError(null)} />}
       <div className="flex items-center justify-between">
         <p className="text-xs text-ink-muted">
           Selisih hanya ditampilkan; penyesuaian stok dicatat manual lewat tab Mutasi Stok jenis PENYESUAIAN.

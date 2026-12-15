@@ -13,6 +13,8 @@ import { C_ERRORS } from './c.errors';
 import { getSmbdActor } from './context';
 import { mapSmbdSqlError, SMBD_ERROR, smbdError } from './errors';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const router = Router();
 
 function gdgError(code: string): AppError {
@@ -92,6 +94,7 @@ router.get('/purchase-orders', async (req: Request, res: Response, next: NextFun
 router.get('/purchase-orders/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id;
+    if (!UUID_RE.test(id)) throw smbdError(SMBD_ERROR.NOT_FOUND, 'Purchase order tidak ditemukan.');
     const pool = await getPool('smbd');
     const headRes = await pool
       .request()
@@ -259,6 +262,7 @@ router.post('/purchase-orders', async (req: Request, res: Response, next: NextFu
 router.post('/purchase-orders/:id/approve', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id;
+    if (!UUID_RE.test(id)) throw smbdError(SMBD_ERROR.NOT_FOUND, 'Purchase order tidak ditemukan.');
     const { device, ip_address } = getRequestMeta(req);
 
     const approved = await withTransaction(async (tx) => {
@@ -440,6 +444,11 @@ router.get('/stocks', async (req: Request, res: Response, next: NextFunction) =>
     const type = typeof req.query.type === 'string' && req.query.type.trim() ? req.query.type.trim() : null;
     const warehouseId = typeof req.query.warehouse_id === 'string' && req.query.warehouse_id.trim() ? req.query.warehouse_id.trim() : null;
     const belowMin = req.query.below_minimum === '1' || req.query.below_minimum === 'true';
+    if (warehouseId && !UUID_RE.test(warehouseId)) {
+      throw smbdError(SMBD_ERROR.VALIDATION, undefined, [
+        { field: 'warehouse_id', message: 'Gudang harus berupa UUID yang valid.' },
+      ]);
+    }
 
     const pool = await getPool('smbd');
     const request = pool.request();
