@@ -1,5 +1,974 @@
-import { PageHeader } from '../../components/ui';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Input,
+  Modal,
+  Select,
+} from '../../components/ui';
+import { parseApiError } from '../../lib/http';
+import type { PaginationMeta } from '../../types/api';
+import { smbdGet, smbdPost, useOptions } from './smbdApi';
+import { SmbdTabsPage } from './SmbdTabsPage';
+
+// tanggal hari ini menurut jam lokal (bukan UTC)
+function todayLocal(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+
+const fmtNum = (n: number) =>
+  new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(n ?? 0));
+
+interface PoRow {
+  id: string;
+  po_no: string;
+  supplier_name: string;
+  po_date: string;
+  required_date: string;
+  currency: string;
+  total: number;
+  status: string;
+}
+
+interface PoDetail extends PoRow {
+  created_by_name: string;
+  approved_by_name: string | null;
+  items: Array<{
+    id: string;
+    material_code: string;
+    material_name: string;
+    unit: string;
+    ordered_qty: number;
+    unit_price: number;
+    received_qty: number;
+  }>;
+}
+
+function PurchaseOrdersTab() {
+  const [rows, setRows] = useState<PoRow[]>([]);
+  const [meta, setMeta] = useState<PaginationMeta>({ current_page: 1, per_page: 20, total: 0, last_page: 1 });
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState('');
+  const [q, setQ] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const [detail, setDetail] = useState<PoDetail | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [supplierId, setSupplierId] = useState('');
+  const [requiredDate, setRequiredDate] = useState(todayLocal());
+  const [currency, setCurrency] = useState('IDR');
+  const [items, setItems] = useState<Array<{ material_id: string; ordered_qty: string; unit_price: string }>>([
+    { material_id: '', ordered_qty: '', unit_price: '' },
+  ]);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const { options: supplierOptions } = useOptions('suppliers');
+  const { options: materialOptions } = useOptions('raw-materials');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const params: Record<string, unknown> = { page, per_page: 20 };
+      if (status) params.status = status;
+      if (q.trim()) params.q = q.trim();
+      const res = await smbdGet<PoRow[]>('/purchase-orders', params);
+      setRows(res.data ?? []);
+      if (res.meta) setMeta(res.meta);
+    } catch (err) {
+      setErrorMsg(parseApiError(err).message);
+    } finally {
+      setLoading(false);
+    }
+  }, [page, status, q]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => void load(), 200);
+    return () => window.clearTimeout(t);
+  }, [load]);
+
+  const handleCreate = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setFormError(null);
+    setSuccessMsg(null);
+    try {
+      const res = await smbdPost<{ id: string; po_no: string }>('/purchase-orders', {
+        supplier_id: supplierId,
+        required_date: requiredDate,
+        currency,
+        items: items.map((i) => ({
+          material_id: i.material_id,
+          ordered_qty: Number(i.ordered_qty),
+          unit_price: Number(i.unit_price),
+        })),
+      });
+      setModalOpen(false);
+      setSuccessMsg(res.message ?? `PO ${res.data.po_no} berhasil dibuat.`);
+      setItems([{ material_id: '', ordered_qty: '', unit_price: '' }]);
+      await load();
+    } catch (err) {
+      setFormError(parseApiError(err).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleApprove = async (po: PoRow) => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const res = await smbdPost(`/purchase-orders/${po.id}/approve`);
+      setSuccessMsg(res.message ?? `PO ${po.po_no} disetujui.`);
+      await load();
+    } catch (err) {
+      setErrorMsg(parseApiError(err).message);
+    }
+  };
+
+  return (
+    <Card className="space-y-4">
+      {errorMsg && <Alert variant="danger" message={errorMsg} onClose={() => setErrorMsg(null)} />}
+      {successMsg && <Alert variant="success" message={successMsg} onClose={() => setSuccessMsg(null)} />}
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end gap-2.5">
+          <Input
+            placeholder="Cari no. PO / supplier..."
+            value={q}
+            onChange={(e) => { setQ(e.target.value); setPage(1); }}
+            containerClassName="min-w-[220px]"
+          />
+          <Select
+            value={status}
+            onChange={(e) => { setStatus(e.target.value); setPage(1); }}
+            placeholder="Semua Status"
+            options={['DRAF', 'DISETUJUI', 'DITERIMA_SEBAGIAN', 'SELESAI', 'DIBATALKAN'].map((s) => ({
+              value: s,
+              label: s,
+            }))}
+          />
+        </div>
+        <Button variant="primary" onClick={() => { setFormError(null); setModalOpen(true); }}>
+          + Buat PO
+        </Button>
+      </div>
+
+      <div className="overflow-x-auto border border-line">
+        <table className="w-full border-collapse text-left text-[13px]">
+          <thead className="bg-strip text-xs font-bold uppercase text-ink-muted">
+            <tr>
+              <th className="border-b border-line px-3 py-2.5">No. PO</th>
+              <th className="border-b border-line px-3 py-2.5">Supplier</th>
+              <th className="border-b border-line px-3 py-2.5">Tgl PO</th>
+              <th className="border-b border-line px-3 py-2.5">Dibutuhkan</th>
+              <th className="border-b border-line px-3 py-2.5 text-right">Total</th>
+              <th className="border-b border-line px-3 py-2.5">Status</th>
+              <th className="border-b border-line px-3 py-2.5 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-ink-muted">Memuat PO...</td></tr>
+            ) : rows.length === 0 ? (
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-ink-muted">Belum ada Purchase Order.</td></tr>
+            ) : (
+              rows.map((r) => (
+                <tr key={r.id} className="border-b border-line hover:bg-strip/40">
+                  <td className="px-3 py-2 font-mono font-semibold">{r.po_no}</td>
+                  <td className="px-3 py-2">{r.supplier_name}</td>
+                  <td className="px-3 py-2">{r.po_date.slice(0, 10)}</td>
+                  <td className="px-3 py-2">{r.required_date.slice(0, 10)}</td>
+                  <td className="px-3 py-2 text-right font-mono">{r.currency} {fmtNum(r.total)}</td>
+                  <td className="px-3 py-2">
+                    <Badge tone={r.status === 'SELESAI' ? 'success' : r.status === 'DRAF' ? 'neutral' : 'warning'}>
+                      {r.status}
+                    </Badge>
+                  </td>
+                  <td className="px-3 py-2 text-right whitespace-nowrap">
+                    <div className="inline-flex gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={async () => {
+                          const res = await smbdGet<PoDetail>(`/purchase-orders/${r.id}`);
+                          setDetail(res.data);
+                        }}
+                      >
+                        Detail
+                      </Button>
+                      {r.status === 'DRAF' && (
+                        <Button size="sm" variant="primary" onClick={() => void handleApprove(r)}>
+                          Setujui
+                        </Button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex items-center justify-between text-xs text-ink-muted">
+        <span>Total {meta.total} PO — Halaman {meta.current_page} dari {meta.last_page}</span>
+        <div className="flex gap-2">
+          <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Sebelumnya</Button>
+          <Button size="sm" variant="secondary" disabled={page >= meta.last_page} onClick={() => setPage((p) => p + 1)}>Berikutnya</Button>
+        </div>
+      </div>
+
+      <Modal open={Boolean(detail)} onClose={() => setDetail(null)} title={`Detail PO ${detail?.po_no ?? ''}`} size="lg">
+        {detail && (
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-2">
+              <div>Supplier: <strong>{detail.supplier_name}</strong></div>
+              <div>Status: <strong>{detail.status}</strong></div>
+              <div>Dibuat oleh: <strong>{detail.created_by_name}</strong></div>
+              <div>Disetujui oleh: <strong>{detail.approved_by_name ?? '—'}</strong></div>
+            </div>
+            <table className="w-full border-collapse border border-line text-left">
+              <thead className="bg-strip">
+                <tr>
+                  <th className="border-b border-line px-2 py-1.5">Bahan</th>
+                  <th className="border-b border-line px-2 py-1.5 text-right">Dipesan</th>
+                  <th className="border-b border-line px-2 py-1.5 text-right">Diterima</th>
+                  <th className="border-b border-line px-2 py-1.5 text-right">Harga Satuan</th>
+                </tr>
+              </thead>
+              <tbody>
+                {detail.items.map((it) => (
+                  <tr key={it.id} className="border-b border-line">
+                    <td className="px-2 py-1.5 font-mono">{it.material_code} — {it.material_name}</td>
+                    <td className="px-2 py-1.5 text-right font-mono">{it.ordered_qty} {it.unit}</td>
+                    <td className="px-2 py-1.5 text-right font-mono">{it.received_qty} {it.unit}</td>
+                    <td className="px-2 py-1.5 text-right font-mono">{fmtNum(it.unit_price)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={modalOpen}
+        onClose={() => !saving && setModalOpen(false)}
+        title="Buat Purchase Order Baru"
+        size="lg"
+        footer={
+          <>
+            <Button variant="secondary" disabled={saving} onClick={() => setModalOpen(false)}>Batal</Button>
+            <Button variant="primary" loading={saving} type="submit" form="create-po-form">Simpan PO</Button>
+          </>
+        }
+      >
+        <form id="create-po-form" onSubmit={handleCreate} className="space-y-3.5">
+          {formError && <Alert variant="danger" message={formError} />}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Select label="Supplier" required value={supplierId} onChange={(e) => setSupplierId(e.target.value)} placeholder="-- Pilih Supplier --" options={supplierOptions} />
+            <Input label="Tanggal Dibutuhkan" type="date" required value={requiredDate} onChange={(e) => setRequiredDate(e.target.value)} />
+            <Input label="Mata Uang" required maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase text-ink-muted">Item Bahan Baku</span>
+              <Button
+                size="sm"
+                variant="secondary"
+                type="button"
+                onClick={() => setItems((prev) => [...prev, { material_id: '', ordered_qty: '', unit_price: '' }])}
+              >
+                + Tambah Item
+              </Button>
+            </div>
+            {items.map((it, idx) => (
+              <div key={idx} className="grid grid-cols-12 gap-2 items-end">
+                <div className="col-span-5">
+                  <Select
+                    label={idx === 0 ? 'Bahan Baku' : undefined}
+                    required
+                    value={it.material_id}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, material_id: v } : x)));
+                    }}
+                    placeholder="-- Pilih Bahan --"
+                    options={materialOptions}
+                  />
+                </div>
+                <div className="col-span-3">
+                  <Input
+                    label={idx === 0 ? 'Qty' : undefined}
+                    type="number"
+                    min={0.01}
+                    step="any"
+                    required
+                    value={it.ordered_qty}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, ordered_qty: v } : x)));
+                    }}
+                  />
+                </div>
+                <div className="col-span-3">
+                  <Input
+                    label={idx === 0 ? 'Harga Satuan' : undefined}
+                    type="number"
+                    min={0.01}
+                    step="any"
+                    required
+                    value={it.unit_price}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, unit_price: v } : x)));
+                    }}
+                  />
+                </div>
+                <div className="col-span-1">
+                  {items.length > 1 && (
+                    <Button size="sm" variant="danger" type="button" onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}>
+                      ×
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </form>
+      </Modal>
+    </Card>
+  );
+}
+
+interface ReceiptRow {
+  id: string;
+  supplier_delivery_note_no: string;
+  po_no: string;
+  supplier_name: string;
+  warehouse_name: string;
+  arrival_date: string;
+  received_by_name: string;
+  item_count: number;
+}
+
+function ReceiptsTab() {
+  const [rows, setRows] = useState<ReceiptRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [poId, setPoId] = useState('');
+  const [warehouseId, setWarehouseId] = useState('');
+  const [sjNo, setSjNo] = useState('');
+  const [arrivalDate, setArrivalDate] = useState(todayLocal());
+  const [poItemId, setPoItemId] = useState('');
+  const [originCountry, setOriginCountry] = useState('ID');
+  const [batchNo, setBatchNo] = useState('');
+  const [receivedQty, setReceivedQty] = useState('');
+  const [rejectedQty, setRejectedQty] = useState('0');
+  const [locationId, setLocationId] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const { options: poOptions } = useOptions('purchase-orders-approved');
+  const { options: warehouseOptions } = useOptions('warehouses');
+  const { options: poItemOptions } = useOptions(poId ? 'po-items' : undefined, poId ? { po_id: poId } : undefined);
+  const { options: rackOptions } = useOptions(warehouseId ? 'rack-locations' : undefined, warehouseId ? { warehouse_id: warehouseId } : undefined);
+  const { options: countryOptions } = useOptions('countries');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await smbdGet<ReceiptRow[]>('/receipts', { per_page: 50 });
+      setRows(res.data ?? []);
+    } catch (err) {
+      setErrorMsg(parseApiError(err).message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setFormError(null);
+    setSuccessMsg(null);
+    try {
+      const res = await smbdPost('/receipts', {
+        po_id: poId,
+        warehouse_id: warehouseId,
+        supplier_delivery_note_no: sjNo,
+        arrival_date: arrivalDate,
+        items: [
+          {
+            po_item_id: poItemId,
+            origin_country: originCountry,
+            batch_no: batchNo,
+            received_qty: Number(receivedQty),
+            rejected_qty: Number(rejectedQty) || 0,
+            location_id: locationId,
+          },
+        ],
+      });
+      setModalOpen(false);
+      setSuccessMsg(res.message ?? 'Penerimaan bahan berhasil dicatat.');
+      setSjNo('');
+      setBatchNo('');
+      setReceivedQty('');
+      setRejectedQty('0');
+      await load();
+    } catch (err) {
+      setFormError(parseApiError(err).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card className="space-y-4">
+      {errorMsg && <Alert variant="danger" message={errorMsg} onClose={() => setErrorMsg(null)} />}
+      {successMsg && <Alert variant="success" message={successMsg} onClose={() => setSuccessMsg(null)} />}
+
+      <div className="flex justify-end">
+        <Button variant="primary" onClick={() => { setFormError(null); setModalOpen(true); }}>
+          + Catat Penerimaan (SP)
+        </Button>
+      </div>
+
+      <div className="overflow-x-auto border border-line">
+        <table className="w-full border-collapse text-left text-[13px]">
+          <thead className="bg-strip text-xs font-bold uppercase text-ink-muted">
+            <tr>
+              <th className="border-b border-line px-3 py-2.5">No. SJ Supplier</th>
+              <th className="border-b border-line px-3 py-2.5">No. PO</th>
+              <th className="border-b border-line px-3 py-2.5">Supplier</th>
+              <th className="border-b border-line px-3 py-2.5">Gudang</th>
+              <th className="border-b border-line px-3 py-2.5">Tgl Tiba</th>
+              <th className="border-b border-line px-3 py-2.5">Penerima</th>
+              <th className="border-b border-line px-3 py-2.5 text-right">Jml Item</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-ink-muted">Memuat penerimaan...</td></tr>
+            ) : rows.length === 0 ? (
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-ink-muted">Belum ada penerimaan bahan.</td></tr>
+            ) : (
+              rows.map((r) => (
+                <tr key={r.id} className="border-b border-line">
+                  <td className="px-3 py-2 font-mono font-semibold">{r.supplier_delivery_note_no}</td>
+                  <td className="px-3 py-2 font-mono">{r.po_no}</td>
+                  <td className="px-3 py-2">{r.supplier_name}</td>
+                  <td className="px-3 py-2">{r.warehouse_name}</td>
+                  <td className="px-3 py-2">{r.arrival_date.slice(0, 10)}</td>
+                  <td className="px-3 py-2">{r.received_by_name}</td>
+                  <td className="px-3 py-2 text-right font-mono">{r.item_count}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <Modal
+        open={modalOpen}
+        onClose={() => !saving && setModalOpen(false)}
+        title="Catat Penerimaan Bahan (sp_receive_material)"
+        size="lg"
+        footer={
+          <>
+            <Button variant="secondary" disabled={saving} onClick={() => setModalOpen(false)}>Batal</Button>
+            <Button variant="primary" loading={saving} type="submit" form="receipt-form">Simpan</Button>
+          </>
+        }
+      >
+        <form id="receipt-form" onSubmit={handleSubmit} className="space-y-3.5">
+          {formError && <Alert variant="danger" message={formError} />}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Select label="PO Disetujui" required value={poId} onChange={(e) => { setPoId(e.target.value); setPoItemId(''); }} placeholder="-- Pilih PO --" options={poOptions} />
+            <Select label="Gudang" required value={warehouseId} onChange={(e) => { setWarehouseId(e.target.value); setLocationId(''); }} placeholder="-- Pilih Gudang --" options={warehouseOptions} />
+            <Input label="No. Surat Jalan Supplier" required maxLength={30} value={sjNo} onChange={(e) => setSjNo(e.target.value)} />
+            <Input label="Tanggal Tiba" type="date" required value={arrivalDate} onChange={(e) => setArrivalDate(e.target.value)} />
+            <Select label="Item PO" required value={poItemId} onChange={(e) => setPoItemId(e.target.value)} placeholder="-- Pilih Item PO --" options={poItemOptions} />
+            <Select label="Lokasi Rak" required value={locationId} onChange={(e) => setLocationId(e.target.value)} placeholder="-- Pilih Rak --" options={rackOptions} />
+            <Select label="Negara Asal" required value={originCountry} onChange={(e) => setOriginCountry(e.target.value)} options={countryOptions} />
+            <Input label="No. Batch" required maxLength={30} value={batchNo} onChange={(e) => setBatchNo(e.target.value)} />
+            <Input label="Jumlah Diterima" type="number" min={0.01} step="any" required value={receivedQty} onChange={(e) => setReceivedQty(e.target.value)} />
+            <Input label="Jumlah Ditolak" type="number" min={0} step="any" value={rejectedQty} onChange={(e) => setRejectedQty(e.target.value)} />
+          </div>
+        </form>
+      </Modal>
+    </Card>
+  );
+}
+
+interface StockRow {
+  stock_type: string;
+  warehouse_id: string;
+  warehouse_name: string;
+  item_ref_id: string;
+  item_ref_code: string;
+  item_ref_name: string;
+  unit: string;
+  available_qty: number;
+  allocated_qty: number;
+  free_qty: number;
+  minimum_stock: number;
+  below_minimum: number;
+}
+
+function StocksTab() {
+  const [rows, setRows] = useState<StockRow[]>([]);
+  const [type, setType] = useState('');
+  const [warehouseId, setWarehouseId] = useState('');
+  const [belowMin, setBelowMin] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const { options: warehouseOptions } = useOptions('warehouses');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params: Record<string, unknown> = {};
+      if (type) params.type = type;
+      if (warehouseId) params.warehouse_id = warehouseId;
+      if (belowMin) params.below_minimum = '1';
+      const res = await smbdGet<StockRow[]>('/stocks', params);
+      setRows(res.data ?? []);
+    } finally {
+      setLoading(false);
+    }
+  }, [type, warehouseId, belowMin]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <Card className="space-y-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <Select
+          value={type}
+          onChange={(e) => setType(e.target.value)}
+          placeholder="Semua Tipe"
+          options={[
+            { value: 'BAHAN', label: 'BAHAN' },
+            { value: 'PRODUK', label: 'PRODUK' },
+          ]}
+        />
+        <Select
+          value={warehouseId}
+          onChange={(e) => setWarehouseId(e.target.value)}
+          placeholder="Semua Gudang"
+          options={warehouseOptions}
+        />
+        <div className="pb-2">
+          <Checkbox
+            label="Hanya di bawah minimum"
+            checked={belowMin}
+            onChange={(e) => setBelowMin(e.target.checked)}
+          />
+        </div>
+      </div>
+
+      <div className="overflow-x-auto border border-line">
+        <table className="w-full border-collapse text-left text-[13px]">
+          <thead className="bg-strip text-xs font-bold uppercase text-ink-muted">
+            <tr>
+              <th className="border-b border-line px-3 py-2.5">Tipe</th>
+              <th className="border-b border-line px-3 py-2.5">Gudang</th>
+              <th className="border-b border-line px-3 py-2.5">Kode / Nama</th>
+              <th className="border-b border-line px-3 py-2.5 text-right">Tersedia</th>
+              <th className="border-b border-line px-3 py-2.5 text-right">Dialokasi</th>
+              <th className="border-b border-line px-3 py-2.5 text-right">Bebas</th>
+              <th className="border-b border-line px-3 py-2.5 text-right">Minimum</th>
+              <th className="border-b border-line px-3 py-2.5">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={8} className="px-3 py-6 text-center text-ink-muted">Memuat ringkasan stok...</td></tr>
+            ) : rows.length === 0 ? (
+              <tr><td colSpan={8} className="px-3 py-6 text-center text-ink-muted">Belum ada data stok.</td></tr>
+            ) : (
+              rows.map((r, idx) => (
+                <tr key={`${r.warehouse_id}-${r.item_ref_id}-${idx}`} className="border-b border-line">
+                  <td className="px-3 py-2"><Badge tone="neutral">{r.stock_type}</Badge></td>
+                  <td className="px-3 py-2">{r.warehouse_name}</td>
+                  <td className="px-3 py-2">
+                    <div className="font-mono text-xs font-semibold">{r.item_ref_code}</div>
+                    <div className="text-xs text-ink-muted">{r.item_ref_name}</div>
+                  </td>
+                  <td className="px-3 py-2 text-right font-mono">{fmtNum(r.available_qty)} {r.unit}</td>
+                  <td className="px-3 py-2 text-right font-mono">{fmtNum(r.allocated_qty)}</td>
+                  <td className="px-3 py-2 text-right font-mono font-semibold">{fmtNum(r.free_qty)}</td>
+                  <td className="px-3 py-2 text-right font-mono">{fmtNum(r.minimum_stock)}</td>
+                  <td className="px-3 py-2">
+                    {r.below_minimum === 1 ? (
+                      <Badge tone="danger">Di bawah minimum</Badge>
+                    ) : (
+                      <Badge tone="success">Aman</Badge>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+interface MovementRow {
+  id: string;
+  movement_date: string;
+  movement_type: string;
+  item_label: string;
+  batch_no: string | null;
+  qty: number;
+  from_rack: string | null;
+  to_rack: string | null;
+  reference_type: string;
+  reference_no: string;
+  moved_by_name: string;
+}
+
+function StockMovementsTab() {
+  const [rows, setRows] = useState<MovementRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [movementType, setMovementType] = useState('MASUK');
+  const [itemKind, setItemKind] = useState<'MATERIAL' | 'VARIANT'>('MATERIAL');
+  const [materialId, setMaterialId] = useState('');
+  const [variantId, setVariantId] = useState('');
+  const [fromLoc, setFromLoc] = useState('');
+  const [toLoc, setToLoc] = useState('');
+  const [batchNo, setBatchNo] = useState('');
+  const [qty, setQty] = useState('');
+  const [refType, setRefType] = useState('MANUAL');
+  const [refNo, setRefNo] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const { options: materialOptions } = useOptions('raw-materials');
+  const { options: variantOptions } = useOptions('item-variants');
+  const { options: rackOptions } = useOptions('rack-locations');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await smbdGet<MovementRow[]>('/stock-movements', { per_page: 50 });
+      setRows(res.data ?? []);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setFormError(null);
+    try {
+      await smbdPost('/stock-movements', {
+        movement_type: movementType,
+        from_location_id: fromLoc || null,
+        to_location_id: toLoc || null,
+        material_id: itemKind === 'MATERIAL' ? materialId : null,
+        variant_id: itemKind === 'VARIANT' ? variantId : null,
+        batch_no: itemKind === 'MATERIAL' ? batchNo : null,
+        qty: Number(qty),
+        reference_type: refType,
+        reference_no: refNo,
+      });
+      setModalOpen(false);
+      setQty('');
+      setRefNo('');
+      await load();
+    } catch (err) {
+      setFormError(parseApiError(err).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card className="space-y-4">
+      <div className="flex justify-end">
+        <Button variant="primary" onClick={() => { setFormError(null); setModalOpen(true); }}>
+          + Catat Mutasi (SP)
+        </Button>
+      </div>
+      <div className="overflow-x-auto border border-line">
+        <table className="w-full border-collapse text-left text-[13px]">
+          <thead className="bg-strip text-xs font-bold uppercase text-ink-muted">
+            <tr>
+              <th className="border-b border-line px-3 py-2.5">Waktu</th>
+              <th className="border-b border-line px-3 py-2.5">Jenis</th>
+              <th className="border-b border-line px-3 py-2.5">Barang</th>
+              <th className="border-b border-line px-3 py-2.5">Batch</th>
+              <th className="border-b border-line px-3 py-2.5 text-right">Qty</th>
+              <th className="border-b border-line px-3 py-2.5">Asal → Tujuan</th>
+              <th className="border-b border-line px-3 py-2.5">Referensi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-ink-muted">Memuat mutasi...</td></tr>
+            ) : rows.length === 0 ? (
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-ink-muted">Belum ada mutasi stok.</td></tr>
+            ) : (
+              rows.map((r) => (
+                <tr key={r.id} className="border-b border-line">
+                  <td className="px-3 py-2 text-xs">{r.movement_date.slice(0, 10)}</td>
+                  <td className="px-3 py-2"><Badge tone="neutral">{r.movement_type}</Badge></td>
+                  <td className="px-3 py-2 text-xs">{r.item_label}</td>
+                  <td className="px-3 py-2 font-mono text-xs">{r.batch_no ?? '—'}</td>
+                  <td className="px-3 py-2 text-right font-mono">{fmtNum(r.qty)}</td>
+                  <td className="px-3 py-2 font-mono text-xs">{r.from_rack ?? '—'} → {r.to_rack ?? '—'}</td>
+                  <td className="px-3 py-2 text-xs">{r.reference_type} {r.reference_no}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <Modal
+        open={modalOpen}
+        onClose={() => !saving && setModalOpen(false)}
+        title="Catat Mutasi Stok (sp_record_stock_movement)"
+        size="lg"
+        footer={
+          <>
+            <Button variant="secondary" disabled={saving} onClick={() => setModalOpen(false)}>Batal</Button>
+            <Button variant="primary" loading={saving} type="submit" form="movement-form">Simpan</Button>
+          </>
+        }
+      >
+        <form id="movement-form" onSubmit={handleSubmit} className="space-y-3">
+          {formError && <Alert variant="danger" message={formError} />}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Select
+              label="Jenis Mutasi"
+              required
+              value={movementType}
+              onChange={(e) => setMovementType(e.target.value)}
+              options={['MASUK', 'KELUAR', 'PINDAH', 'PENYESUAIAN'].map((v) => ({ value: v, label: v }))}
+            />
+            <Select
+              label="Jenis Barang"
+              required
+              value={itemKind}
+              onChange={(e) => setItemKind(e.target.value as 'MATERIAL' | 'VARIANT')}
+              options={[
+                { value: 'MATERIAL', label: 'Bahan Baku' },
+                { value: 'VARIANT', label: 'Varian Produk' },
+              ]}
+            />
+            {itemKind === 'MATERIAL' ? (
+              <Select label="Bahan Baku" required value={materialId} onChange={(e) => setMaterialId(e.target.value)} placeholder="-- Pilih Bahan --" options={materialOptions} />
+            ) : (
+              <Select label="Varian Produk" required value={variantId} onChange={(e) => setVariantId(e.target.value)} placeholder="-- Pilih Varian --" options={variantOptions} />
+            )}
+            {itemKind === 'MATERIAL' && (
+              <Input label="No. Batch" required maxLength={30} value={batchNo} onChange={(e) => setBatchNo(e.target.value)} />
+            )}
+            {movementType !== 'MASUK' && (
+              <Select label="Lokasi Asal" value={fromLoc} onChange={(e) => setFromLoc(e.target.value)} placeholder="-- Pilih Rak Asal --" options={rackOptions} />
+            )}
+            {movementType !== 'KELUAR' && (
+              <Select label="Lokasi Tujuan" value={toLoc} onChange={(e) => setToLoc(e.target.value)} placeholder="-- Pilih Rak Tujuan --" options={rackOptions} />
+            )}
+            <Input label="Jumlah" type="number" min={0.01} step="any" required value={qty} onChange={(e) => setQty(e.target.value)} />
+            <Input label="Tipe Referensi" required maxLength={20} value={refType} onChange={(e) => setRefType(e.target.value)} />
+            <Input label="No. Referensi" required maxLength={30} value={refNo} onChange={(e) => setRefNo(e.target.value)} />
+          </div>
+        </form>
+      </Modal>
+    </Card>
+  );
+}
+
+interface StockCountRow {
+  id: string;
+  count_date: string;
+  location_label: string;
+  item_label: string;
+  system_stock: number;
+  physical_stock: number;
+  difference: number;
+  counted_by_name: string;
+}
+
+function StockOpnameTab() {
+  const [rows, setRows] = useState<StockCountRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [locationId, setLocationId] = useState('');
+  const [itemKind, setItemKind] = useState<'MATERIAL' | 'VARIANT'>('MATERIAL');
+  const [materialId, setMaterialId] = useState('');
+  const [variantId, setVariantId] = useState('');
+  const [countDate, setCountDate] = useState(todayLocal());
+  const [physicalStock, setPhysicalStock] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const { options: rackOptions } = useOptions('rack-locations');
+  const { options: materialOptions } = useOptions('raw-materials');
+  const { options: variantOptions } = useOptions('item-variants');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await smbdGet<StockCountRow[]>('/stock-counts');
+      setRows(res.data ?? []);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setFormError(null);
+    try {
+      await smbdPost('/stock-counts', {
+        location_id: locationId,
+        material_id: itemKind === 'MATERIAL' ? materialId : null,
+        variant_id: itemKind === 'VARIANT' ? variantId : null,
+        count_date: countDate,
+        physical_stock: Number(physicalStock),
+      });
+      setModalOpen(false);
+      setPhysicalStock('');
+      await load();
+    } catch (err) {
+      setFormError(parseApiError(err).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-ink-muted">
+          Selisih hanya ditampilkan; penyesuaian stok dicatat manual lewat tab Mutasi Stok jenis PENYESUAIAN.
+        </p>
+        <Button variant="primary" onClick={() => { setFormError(null); setModalOpen(true); }}>
+          + Catat Stock Opname
+        </Button>
+      </div>
+      <div className="overflow-x-auto border border-line">
+        <table className="w-full border-collapse text-left text-[13px]">
+          <thead className="bg-strip text-xs font-bold uppercase text-ink-muted">
+            <tr>
+              <th className="border-b border-line px-3 py-2.5">Tanggal</th>
+              <th className="border-b border-line px-3 py-2.5">Lokasi</th>
+              <th className="border-b border-line px-3 py-2.5">Barang</th>
+              <th className="border-b border-line px-3 py-2.5 text-right">Sistem</th>
+              <th className="border-b border-line px-3 py-2.5 text-right">Fisik</th>
+              <th className="border-b border-line px-3 py-2.5 text-right">Selisih</th>
+              <th className="border-b border-line px-3 py-2.5">Petugas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-ink-muted">Memuat stock opname...</td></tr>
+            ) : rows.length === 0 ? (
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-ink-muted">Belum ada stock opname.</td></tr>
+            ) : (
+              rows.map((r) => (
+                <tr key={r.id} className="border-b border-line">
+                  <td className="px-3 py-2">{r.count_date.slice(0, 10)}</td>
+                  <td className="px-3 py-2 text-xs">{r.location_label}</td>
+                  <td className="px-3 py-2 text-xs">{r.item_label}</td>
+                  <td className="px-3 py-2 text-right font-mono">{fmtNum(r.system_stock)}</td>
+                  <td className="px-3 py-2 text-right font-mono">{fmtNum(r.physical_stock)}</td>
+                  <td className="px-3 py-2 text-right font-mono font-bold">
+                    {r.difference > 0 ? `+${fmtNum(r.difference)}` : fmtNum(r.difference)}
+                  </td>
+                  <td className="px-3 py-2 text-xs">{r.counted_by_name}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <Modal
+        open={modalOpen}
+        onClose={() => !saving && setModalOpen(false)}
+        title="Catat Hasil Stock Opname"
+        footer={
+          <>
+            <Button variant="secondary" disabled={saving} onClick={() => setModalOpen(false)}>Batal</Button>
+            <Button variant="primary" loading={saving} type="submit" form="opname-form">Simpan</Button>
+          </>
+        }
+      >
+        <form id="opname-form" onSubmit={handleSubmit} className="space-y-3">
+          {formError && <Alert variant="danger" message={formError} />}
+          <Select label="Lokasi Rak" required value={locationId} onChange={(e) => setLocationId(e.target.value)} placeholder="-- Pilih Rak --" options={rackOptions} />
+          <Select
+            label="Jenis Barang"
+            required
+            value={itemKind}
+            onChange={(e) => setItemKind(e.target.value as 'MATERIAL' | 'VARIANT')}
+            options={[
+              { value: 'MATERIAL', label: 'Bahan Baku' },
+              { value: 'VARIANT', label: 'Varian Produk' },
+            ]}
+          />
+          {itemKind === 'MATERIAL' ? (
+            <Select label="Bahan Baku" required value={materialId} onChange={(e) => setMaterialId(e.target.value)} placeholder="-- Pilih Bahan --" options={materialOptions} />
+          ) : (
+            <Select label="Varian Produk" required value={variantId} onChange={(e) => setVariantId(e.target.value)} placeholder="-- Pilih Varian --" options={variantOptions} />
+          )}
+          <Input label="Tanggal Hitung" type="date" required value={countDate} onChange={(e) => setCountDate(e.target.value)} />
+          <Input label="Stok Fisik" type="number" min={0} step="any" required value={physicalStock} onChange={(e) => setPhysicalStock(e.target.value)} />
+        </form>
+      </Modal>
+    </Card>
+  );
+}
 
 export default function GudangPage() {
-  return <PageHeader title="Gudang & Stok" subtitle="Sedang disiapkan." />;
+  return (
+    <SmbdTabsPage
+      title="Gudang & Stok"
+      description="Kelola Purchase Order, penerimaan bahan via SP, ringkasan stok, mutasi stok, dan stock opname."
+      tabs={[
+        { id: 'po', label: 'Purchase Order', content: <PurchaseOrdersTab /> },
+        { id: 'receipts', label: 'Penerimaan Bahan', content: <ReceiptsTab /> },
+        { id: 'stocks', label: 'Stok', content: <StocksTab /> },
+        { id: 'movements', label: 'Mutasi Stok', content: <StockMovementsTab /> },
+        { id: 'opname', label: 'Stock Opname', content: <StockOpnameTab /> },
+      ]}
+    />
+  );
 }
