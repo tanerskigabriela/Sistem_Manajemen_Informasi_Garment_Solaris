@@ -14,6 +14,7 @@ import produksiRoutes from './produksi.routes';
 import sessionsRoutes from './sessions.routes';
 import usersRoutes from './users.routes';
 import passwordResetRoutes from './password-reset.routes';
+import smbdRoutes from '../smbd';
 
 const router = Router();
 
@@ -60,5 +61,8 @@ router.use(orderRoutes);
 
 // Router modul C (suppliers, raw-materials, order-details, production-lines, spk, dst.)
 router.use(produksiRoutes);
+
+// Router modul SMBD (/api/v1/smbd/*, khusus SUPERADMIN)
+router.use(smbdRoutes);
 
 export default router;
