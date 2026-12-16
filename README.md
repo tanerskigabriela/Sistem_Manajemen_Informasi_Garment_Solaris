@@ -76,14 +76,18 @@ Buat file `.env` di root repositori (atau di `backend/.env`) — file `.env` dia
 | `DB_NAME` | Ya | `solaris_db` | Nama database |
 | `DB_USER` | Ya | - | Login SQL Server untuk modul RSI (mis. `app_rsi`) |
 | `DB_PASSWORD` | Ya | - | Password `DB_USER` |
-| `DB_SMBD_USER` | Opsional | - | Login SQL Server khusus modul SMBD (mis. `app_smbd`) |
-| `DB_SMBD_PASSWORD` | Opsional | - | Password `DB_SMBD_USER` |
+| `DB_SMBD_USER` | Ya | - | Login SQL Server khusus modul SMBD (wajib, mis. `app_smbd`) |
+| `DB_SMBD_PASSWORD` | Ya | - | Password `DB_SMBD_USER` (wajib untuk modul SMBD) |
 | `CORS_ORIGIN` | Tidak | `http://localhost:5173` | Origin frontend yang diizinkan |
 | `JWT_SECRET` | Ya | - | Secret acak minimal 32 karakter |
 | `JWT_TTL_SECONDS` | Tidak | `28800` | Masa berlaku token JWT (detik) |
 | `SESSION_TIMEOUT_MINUTES` | Tidak | `30` | Batas idle session timeout (menit) |
 | `TRUST_PROXY` | Tidak | `1` di production | Konfigurasi Express `trust proxy` di balik Nginx/reverse proxy |
-| `ENABLE_SWAGGER` | Tidak | `false` di production | Paksa aktifkan `/docs` di production bila diperlukan |
+| `ENABLE_SWAGGER` | Tidak | `false` di production | Set `true` di production jika ingin menampilkan Swagger UI `/docs` (mis. saat demo) |
+
+> **Catatan Deploy VPS**:
+> - Pastikan `DB_SMBD_USER=app_smbd` dan `DB_SMBD_PASSWORD` terisi di `.env` VPS agar seluruh fitur modul SMBD berjalan normal.
+> - Jika ingin menampilkan data demo di database VPS, jalankan `db/94-data-solaris.sql` dan `db/95-seed-smbd.sql` secara manual menggunakan akun `sa`.
 
 Untuk frontend (`frontend/.env`, opsional):
 - `VITE_API_URL` (default `/api/v1` — diproksi oleh Vite saat dev)

@@ -15,6 +15,7 @@ function createRateLimitResponse(message?: string) {
 export const loginRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 menit
   limit: 15,
+  skipSuccessfulRequests: true,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: createRateLimitResponse(
