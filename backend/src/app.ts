@@ -16,6 +16,21 @@ import { AppError } from './utils/errors';
 
 const app = express();
 
+// Konfigurasi trust proxy agar req.ip & rate-limiter akurat saat di balik reverse proxy (Nginx)
+const trustProxyEnv = process.env.TRUST_PROXY;
+if (trustProxyEnv !== undefined) {
+  if (trustProxyEnv === 'true') {
+    app.set('trust proxy', true);
+  } else if (trustProxyEnv === 'false') {
+    app.set('trust proxy', false);
+  } else {
+    const hops = Number(trustProxyEnv);
+    app.set('trust proxy', Number.isNaN(hops) ? trustProxyEnv : hops);
+  }
+} else if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
+
 // Middleware keamanan dan parser
 app.use(helmet());
 app.use(
@@ -28,8 +43,14 @@ app.use(express.json());
 app.use(cookieParser());
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
-// Dokumentasi Swagger UI
-app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+// Dokumentasi Swagger UI (dinonaktifkan di production kecuali ENABLE_SWAGGER=true)
+export const isSwaggerEnabled =
+  process.env.ENABLE_SWAGGER === 'true' ||
+  process.env.NODE_ENV !== 'production';
+
+if (isSwaggerEnabled) {
+  app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+}
 
 // Seluruh endpoint API menggunakan prefix /api/v1
 app.use('/api/v1', apiRouter);

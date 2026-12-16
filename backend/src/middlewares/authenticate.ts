@@ -165,15 +165,19 @@ export async function authenticate(
       );
     }
 
-    // Perbarui waktu aktivitas terakhir
-    await pool
-      .request()
-      .input('session_id', sql.UniqueIdentifier, row.session_id)
-      .query(`
-        UPDATE app.sessions
-        SET last_activity_at = SYSDATETIME()
-        WHERE id = @session_id
-      `);
+    // Perbarui waktu aktivitas terakhir hanya untuk aktivitas pengguna nyata
+    // (abaikan polling notifikasi latar belakang agar idle timeout 30 menit tetap bekerja)
+    const isBackgroundPoll = req.get('x-background-poll') === '1';
+    if (!isBackgroundPoll) {
+      await pool
+        .request()
+        .input('session_id', sql.UniqueIdentifier, row.session_id)
+        .query(`
+          UPDATE app.sessions
+          SET last_activity_at = SYSDATETIME()
+          WHERE id = @session_id
+        `);
+    }
 
     req.user = {
       id: row.user_id,

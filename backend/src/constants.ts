@@ -203,6 +203,7 @@ export const ERROR_CODE = {
   VALIDATION_USERNAME_TAKEN: "ERR-VAL-04",
   SYS_UNAVAILABLE: "ERR-SYS-01",
   SYS_INTERNAL: "ERR-SYS-02",
+  SYS_RATE_LIMITED: "ERR-SYS-03",
 } as const;
 
 export type SystemErrorCode = (typeof ERROR_CODE)[keyof typeof ERROR_CODE];
@@ -231,6 +232,8 @@ export const ERROR_MESSAGE: Record<SystemErrorCode, string> = {
     "Layanan sedang tidak tersedia. Silakan coba lagi.",
   [ERROR_CODE.SYS_INTERNAL]:
     "Terjadi kesalahan pada sistem. Silakan coba lagi.",
+  [ERROR_CODE.SYS_RATE_LIMITED]:
+    "Terlalu banyak percobaan. Silakan tunggu beberapa saat lalu coba lagi.",
 };
 
 // 16 nilai persis sesuai CHECK constraint ck_activity_logs_action di app.activity_logs (KONTRAK v2 Bagian 4.2)
