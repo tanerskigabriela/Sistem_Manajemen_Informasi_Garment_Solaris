@@ -102,6 +102,7 @@ export interface ListNotificationsParams {
   per_page?: number;
   unread?: boolean;
   since?: string;
+  background?: boolean;
 }
 
 export interface ActivityLogRecord {
@@ -263,7 +264,10 @@ export async function fetchNotifications(
 
   const res = await http.get<
     ApiSuccessResponse<NotificationRecord[]> & { meta: NotificationListMeta }
-  >("/notifications", { params: query });
+  >("/notifications", {
+    params: query,
+    headers: params.background ? { "X-Background-Poll": "1" } : undefined,
+  });
 
   return {
     items: res.data.data,

@@ -5,7 +5,7 @@ import dotenv from 'dotenv';
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 dotenv.config();
 
-import app from './app';
+import app, { isSwaggerEnabled } from './app';
 import { closeAllPools } from './db/pool';
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -13,7 +13,9 @@ const PORT = Number(process.env.PORT ?? 3000);
 const server = app.listen(PORT, () => {
   console.log(`[Solaris] Server berjalan di http://localhost:${PORT}`);
   console.log(`[Solaris] API v1  : http://localhost:${PORT}/api/v1`);
-  console.log(`[Solaris] Swagger : http://localhost:${PORT}/docs`);
+  if (isSwaggerEnabled) {
+    console.log(`[Solaris] Swagger : http://localhost:${PORT}/docs`);
+  }
 });
 
 async function shutdown(signal: string): Promise<void> {

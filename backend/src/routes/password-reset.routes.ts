@@ -7,6 +7,7 @@ import {
 } from '../controllers/password-reset.controller';
 import { authenticate } from '../middlewares/authenticate';
 import { authorize } from '../middlewares/authorize';
+import { passwordResetRateLimiter } from '../middlewares/rate-limit';
 import { validate } from '../middlewares/validate';
 import {
   createPasswordResetRequestSchema,
@@ -19,6 +20,7 @@ const router = Router();
 // Publik — SCR-19 (TSD 3.3.4)
 router.post(
   '/auth/password-reset-requests',
+  passwordResetRateLimiter,
   validate(createPasswordResetRequestSchema),
   createPasswordResetRequest,
 );

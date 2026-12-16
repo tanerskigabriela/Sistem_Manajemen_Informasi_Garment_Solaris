@@ -229,6 +229,7 @@ export function AppLayout() {
           unread: true,
           since: initializedRef.current ? lastSinceRef.current : undefined,
           per_page: 5,
+          background: true,
         });
         if (cancelled) return;
         setUnreadCount(res.meta.unread_count);

@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { AuthProvider } from './contexts/AuthContext';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
 import ActivityLogsPage from './pages/admin/ActivityLogsPage';
 import BerandaPage from './pages/admin/BerandaPage';
 import ChangePasswordPage from './pages/admin/ChangePasswordPage';
@@ -35,6 +35,24 @@ import SpkPage from './pages/produksi/SpkPage';
 import SupplierPage from './pages/produksi/SupplierPage';
 import PublicAboutPage from './pages/publik/PublicAboutPage';
 import PublicHomePage from './pages/publik/PublicHomePage';
+import AsetPage from './pages/smbd/AsetPage';
+import DataPage from './pages/smbd/DataPage';
+import GudangPage from './pages/smbd/GudangPage';
+import JurnalPage from './pages/smbd/JurnalPage';
+import KeuanganPage from './pages/smbd/KeuanganPage';
+import MasterOrderPage from './pages/smbd/MasterOrderPage';
+import MasterProduksiPage from './pages/smbd/MasterProduksiPage';
+import SdmPage from './pages/smbd/SdmPage';
+
+function FallbackRedirect() {
+  const { user } = useAuth();
+  return (
+    <Navigate
+      to={user?.role_code === 'SUPERADMIN' ? '/smbd/data' : '/beranda'}
+      replace
+    />
+  );
+}
 
 export default function App() {
   return (
@@ -155,11 +173,26 @@ export default function App() {
               >
                 <Route path="/qc" element={<QcPage />} />
               </Route>
+
+              {/* Khusus SUPERADMIN — Pengelolaan Basis Data (SMBD) */}
+              <Route element={<ProtectedRoute allowedRoles={['SUPERADMIN']} />}>
+                <Route path="/smbd/data" element={<DataPage />} />
+                <Route path="/smbd/sdm" element={<SdmPage />} />
+                <Route path="/smbd/jurnal" element={<JurnalPage />} />
+                <Route path="/smbd/master-order" element={<MasterOrderPage />} />
+                <Route path="/smbd/keuangan" element={<KeuanganPage />} />
+                <Route
+                  path="/smbd/master-produksi"
+                  element={<MasterProduksiPage />}
+                />
+                <Route path="/smbd/gudang" element={<GudangPage />} />
+                <Route path="/smbd/aset" element={<AsetPage />} />
+              </Route>
             </Route>
           </Route>
 
           {/* Fallback */}
-          <Route path="*" element={<Navigate to="/beranda" replace />} />
+          <Route path="*" element={<FallbackRedirect />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>
