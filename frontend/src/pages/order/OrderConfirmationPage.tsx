@@ -5,7 +5,7 @@ import { Alert, Badge, Button, PageHeader } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatCurrency, formatDate, formatDateTime, formatNumber, formatPercent, formatStatus } from '../../lib/format';
 import { orderApi, type OrderConfirmation } from '../../lib/api/order';
-import { sortSizes, useLoad } from './shared';
+import { ColorChip, sortSizes, useLoad } from './shared';
 
 // SCR-27 Konfirmasi Order (KONTRAK 15.7, K-16). Dokumen satu halaman A4 untuk buyer:
 // dicetak / disimpan PDF lewat window.print(), lalu dikirim lewat tautan WhatsApp click to chat.
@@ -177,7 +177,7 @@ export default function OrderConfirmationPage() {
                     <td className="py-1.5 pr-2">{i + 1}</td>
                     <td className="py-1.5 pr-2">{s.item_code}</td>
                     <td className="py-1.5 pr-2">{s.item_name}</td>
-                    <td className="py-1.5 pr-2">{s.color}</td>
+                    <td className="py-1.5 pr-2"><ColorChip color={s.color} /></td>
                     {sizes.map((z) => {
                       const q = s.sizes.find((x) => x.size === z)?.qty;
                       return (

@@ -36,11 +36,13 @@ const styleSchema = z
     item_name: z.string().trim().max(100).nullish(),
     buyer_style_name: z.string().trim().max(100).nullish(),
     buyer_style_code: z.string().trim().max(30).nullish(),
+    // Warna dipilih dari color picker, disimpan sebagai kode hex #RRGGBB (revisi dosen 17/12)
     color: z
       .string({ required_error: MSG.REQUIRED })
       .trim()
       .min(1, MSG.REQUIRED)
-      .max(50),
+      .regex(/^#[0-9A-Fa-f]{6}$/, "Warna harus dipilih dari pemilih warna (format #RRGGBB).")
+      .transform((v) => v.toUpperCase()),
     unit_price: positive,
     discount_pct: z.coerce
       .number()
@@ -144,14 +146,22 @@ export const listItemsQuery = z.object({
   q: z.string().trim().max(100).optional(),
 });
 
-// FSD 2.5 Riwayat Harga (SCR-07): kata kunci wajib (ERR-VAL-01)
-export const priceHistoryQuery = z.object({
-  q: z
-    .string({ required_error: MSG.REQUIRED })
-    .trim()
-    .min(1, MSG.REQUIRED)
-    .max(100),
-});
+// FSD 2.5 Riwayat Harga (SCR-07), revisi dosen 17/12:
+// data langsung tampil tanpa kata kunci; filter jenis produk, status, skema, dan rentang tanggal order.
+const emptyToUndefined = (v: unknown) => (v === "" || v === null ? undefined : v);
+export const priceHistoryQuery = z
+  .object({
+    q: z.preprocess(emptyToUndefined, z.string().trim().max(100).optional()),
+    type_code: z.preprocess(emptyToUndefined, z.enum(["CL", "KM", "KS", "PL", "DR", "JK", "SR"]).optional()),
+    status: z.preprocess(emptyToUndefined, z.nativeEnum(ORDER_STATUS).optional()),
+    scheme: z.preprocess(emptyToUndefined, z.enum(["CMT", "FOB"]).optional()),
+    date_from: z.preprocess(emptyToUndefined, isoDate.optional()),
+    date_to: z.preprocess(emptyToUndefined, isoDate.optional()),
+  })
+  .refine((v) => !v.date_from || !v.date_to || v.date_from <= v.date_to, {
+    message: MSG.DATE_RANGE,
+    path: ["date_to"],
+  });
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type ListOrdersQuery = z.infer<typeof listOrdersQuery>;

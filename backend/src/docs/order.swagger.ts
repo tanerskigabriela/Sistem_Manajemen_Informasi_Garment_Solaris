@@ -137,10 +137,21 @@ export const orderSwaggerPaths = {
         {
           name: "q",
           in: "query",
-          required: true,
           schema: { type: "string" },
-          description: "Kode barang, nama style, atau nama/kode buyer (contoh: BRT-KS atau Basic Tee)",
+          description: "Opsional. Kode barang, nama style, atau nama/kode buyer (contoh: BRT-KS atau Basic Tee)",
         },
+        { name: "type_code", in: "query", schema: { type: "string", enum: ["CL", "KM", "KS", "PL", "DR", "JK", "SR"] } },
+        {
+          name: "status",
+          in: "query",
+          schema: {
+            type: "string",
+            enum: ["MENUNGGU_PERSETUJUAN", "DISETUJUI", "DITOLAK", "DITARIK", "DALAM_PRODUKSI", "SELESAI", "DIBATALKAN"],
+          },
+        },
+        { name: "scheme", in: "query", schema: { type: "string", enum: ["CMT", "FOB"] } },
+        { name: "date_from", in: "query", schema: { type: "string", format: "date" }, description: "Tanggal order mulai (YYYY-MM-DD)" },
+        { name: "date_to", in: "query", schema: { type: "string", format: "date" }, description: "Tanggal order sampai (YYYY-MM-DD)" },
       ],
       responses: {
         "200": { description: "Daftar riwayat harga, urut tanggal order terbaru" },
