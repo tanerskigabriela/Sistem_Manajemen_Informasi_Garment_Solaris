@@ -6,7 +6,7 @@ import { parseApiError, toFieldErrorMap } from '../../lib/http';
 import { orderApi, type Item, type NewOrderStyle, type PriceHistoryRow } from '../../lib/api/order';
 import { MSG_REQUIRED } from '../../lib/validation';
 import PriceHistoryPanel from './PriceHistoryPanel';
-import { Card, PageHeader, useLoad } from './shared';
+import { Card, ColorChip, PageHeader, useLoad } from './shared';
 
 // SCR-05 Order Baru (FSD 2.4, mockup Gambar 3.5) + SCR-05b dialog Konfirmasi Order (Gambar 3.5b).
 // Validasi akhir tetap di sp_create_order.
@@ -372,12 +372,22 @@ export default function OrderNewPage() {
                       </select>
                     </td>
                     <td className="px-2 py-2">
-                      <input
-                        className={`${cell} w-full min-w-24 ${errors[`styles.${i}.color`] ? cellError : ''}`}
-                        placeholder="Maroon"
-                        value={s.color}
-                        onChange={(e) => setS(i, { color: e.target.value })}
-                      />
+                      {/* Pemilih warna (color palette + isian RGB/hex bawaan browser), disimpan sebagai #RRGGBB */}
+                      <label
+                        className={`flex min-w-32 cursor-pointer items-center gap-2 rounded-md border px-2 py-1 ${
+                          errors[`styles.${i}.color`] ? 'border-danger' : 'border-line-strong'
+                        }`}
+                        title="Klik untuk memilih warna"
+                      >
+                        <input
+                          type="color"
+                          aria-label={`Warna style ${i + 1}`}
+                          className="h-7 w-7 shrink-0 cursor-pointer appearance-none overflow-hidden rounded-full border border-line-strong bg-transparent p-0 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-none [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-none"
+                          value={s.color || '#000000'}
+                          onChange={(e) => setS(i, { color: e.target.value.toUpperCase() })}
+                        />
+                        {s.color ? <ColorChip color={s.color} /> : <span className="text-xs text-ink-subtle">Pilih warna</span>}
+                      </label>
                     </td>
                     {sizes.map((z) => (
                       <td key={z} className="px-1 py-2">

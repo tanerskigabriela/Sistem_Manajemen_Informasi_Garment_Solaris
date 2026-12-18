@@ -5,7 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { formatCurrency, formatDate, formatDateTime, formatNumber, formatPercent, formatStatus } from '../../lib/format';
 import { parseApiError } from '../../lib/http';
 import { orderApi, type CancellationPreview } from '../../lib/api/order';
-import { DataTable, useLoad } from './shared';
+import { ColorChip, DataTable, useLoad } from './shared';
 
 // Panel kanan SCR-06 (mockup Gambar 3.6):
 // 3 detail order, 4 riwayat status, 5 progres per style (PPIC/Pimpinan),
@@ -126,7 +126,11 @@ export default function OrderDetailPanel({ id, onChanged }: { id: string; onChan
       <DataTable
         columns={[
           { key: 'kode', header: 'Kode barang', render: (d: Detail) => d.item_code },
-          { key: 'style', header: 'Style', render: (d: Detail) => `${d.buyer_style_name ?? d.item_name} (${d.color})` },
+          { key: 'style', header: 'Style', render: (d: Detail) => (
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              {d.buyer_style_name ?? d.item_name} <ColorChip color={d.color} />
+            </span>
+          ) },
           { key: 'qty', header: 'Jumlah', align: 'right', render: (d: Detail) => formatNumber(sumQty(d)) },
           ...(showPrice
             ? [{ key: 'harga', header: 'Harga/pcs', align: 'right' as const, render: (d: Detail) => formatCurrency(d.unit_price, o.currency) }]

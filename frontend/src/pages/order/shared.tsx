@@ -211,6 +211,20 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[] = []) {
 
 export const today = () => new Date().toISOString().slice(0, 10);
 
+// Warna style disimpan sebagai kode hex #RRGGBB (revisi dosen 17/12).
+// Data lama yang masih berupa nama warna (mis. "Navy") tetap ditampilkan sebagai teks.
+export const isHexColor = (v: string | null | undefined): v is string => /^#[0-9A-Fa-f]{6}$/.test(v ?? '');
+
+export function ColorChip({ color }: { color: string | null | undefined }) {
+  if (!isHexColor(color)) return <>{color ?? '—'}</>;
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <span className="inline-block h-3.5 w-3.5 rounded-full border border-line-strong" style={{ backgroundColor: color }} />
+      <span className="font-mono text-xs">{color.toUpperCase()}</span>
+    </span>
+  );
+}
+
 // Urutan ukuran yang umum supaya kolom ukuran tampil S, M, L, XL, ...
 const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 export function sortSizes(sizes: string[]): string[] {

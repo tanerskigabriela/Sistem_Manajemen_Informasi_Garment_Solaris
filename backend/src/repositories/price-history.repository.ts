@@ -1,4 +1,5 @@
 import sql from "mssql";
+import type { PriceHistoryQuery } from "../schemas/orders.schema";
 import { BaseRepository } from "./base.repository";
 
 // Riwayat harga (FSD 2.5). Satu baris per style order per bahan;
@@ -35,13 +36,40 @@ export class PriceHistoryRepository extends BaseRepository<PriceHistoryRow> {
     super("garment.order_details");
   }
 
-  // Cari berdasarkan kode barang, nama barang/style, atau nama/kode buyer.
+  // Tanpa filter: 500 baris terbaru langsung tampil. Kata kunci mencari kode barang,
+  // nama barang/style, atau nama/kode buyer. Filter lain dicocokkan persis.
   // Semua status ikut (termasuk Ditolak dan Ditarik), urut tanggal order terbaru.
-  async search(keyword: string): Promise<PriceHistoryRow[]> {
+  async search(filter: PriceHistoryQuery): Promise<PriceHistoryRow[]> {
     const pool = await this.getPool();
-    const result = await pool
-      .request()
-      .input("q", sql.NVarChar(102), `%${keyword}%`).query<PriceHistoryRow>(`
+    const request = pool.request();
+    const where: string[] = [];
+    if (filter.q) {
+      request.input("q", sql.NVarChar(102), `%${filter.q}%`);
+      where.push(`(i.item_code LIKE @q OR i.item_name LIKE @q OR i.buyer_style_name LIKE @q
+           OR b.buyer_name LIKE @q OR b.buyer_code LIKE @q)`);
+    }
+    if (filter.type_code) {
+      request.input("type_code", sql.VarChar(2), filter.type_code);
+      where.push("i.type_code = @type_code");
+    }
+    if (filter.status) {
+      request.input("status", sql.VarChar(20), filter.status);
+      where.push("o.status = @status");
+    }
+    if (filter.scheme) {
+      request.input("scheme", sql.VarChar(3), filter.scheme);
+      where.push("o.scheme = @scheme");
+    }
+    if (filter.date_from) {
+      request.input("date_from", sql.Date, filter.date_from);
+      where.push("o.order_date >= @date_from");
+    }
+    if (filter.date_to) {
+      request.input("date_to", sql.Date, filter.date_to);
+      where.push("o.order_date <= @date_to");
+    }
+    const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+    const result = await request.query<PriceHistoryRow>(`
         SELECT TOP 500
                d.id AS order_detail_id, o.id AS order_id, o.order_code,
                CONVERT(CHAR(10), o.order_date, 23) AS order_date, o.status AS order_status,
@@ -56,8 +84,7 @@ export class PriceHistoryRepository extends BaseRepository<PriceHistoryRow> {
         JOIN garment.buyers b ON b.id = o.buyer_id
         LEFT JOIN garment.order_materials om ON om.order_detail_id = d.id
         LEFT JOIN garment.raw_materials rm ON rm.id = om.material_id
-        WHERE i.item_code LIKE @q OR i.item_name LIKE @q OR i.buyer_style_name LIKE @q
-           OR b.buyer_name LIKE @q OR b.buyer_code LIKE @q
+        ${whereSql}
         ORDER BY o.order_date DESC, o.order_code DESC, i.item_code, d.color, rm.material_name`);
     return result.recordset;
   }
