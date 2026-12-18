@@ -6,7 +6,16 @@ import { parseApiError, toFieldErrorMap } from '../../lib/http';
 import { orderApi, type Item, type NewOrderStyle, type PriceHistoryRow } from '../../lib/api/order';
 import { MSG_REQUIRED } from '../../lib/validation';
 import PriceHistoryPanel from './PriceHistoryPanel';
-import { Card, isHexColor, PageHeader, useLoad } from './shared';
+import {
+  Card,
+  findHexByColorName,
+  formatStoredColor,
+  GARMENT_COLORS,
+  isHexColor,
+  nearestColorName,
+  PageHeader,
+  useLoad,
+} from './shared';
 
 // SCR-05 Order Baru (FSD 2.4, mockup Gambar 3.5) + SCR-05b dialog Konfirmasi Order (Gambar 3.5b).
 // Validasi akhir tetap di sp_create_order.
@@ -16,6 +25,7 @@ interface StyleRow {
   type_code: string;
   item_name: string;
   color: string;
+  color_name: string;
   unit_price: string;
   discount_pct: string;
   qty: Record<string, string>; // ukuran -> jumlah
@@ -26,6 +36,7 @@ const emptyStyle = (): StyleRow => ({
   type_code: '',
   item_name: '',
   color: '',
+  color_name: '',
   unit_price: '',
   discount_pct: '0',
   qty: {},
@@ -146,6 +157,8 @@ export default function OrderNewPage() {
       if (!s.item_id && !s.item_name.trim()) e[`styles.${i}.item_name`] = MSG_REQUIRED;
       if (!s.color.trim()) e[`styles.${i}.color`] = MSG_REQUIRED;
       else if (!isHexColor(s.color)) e[`styles.${i}.color`] = 'Format warna #RRGGBB, contoh #7A1F2B.';
+      else if (!s.color_name.trim()) e[`styles.${i}.color`] = 'Nama warna wajib diisi.';
+      else if (formatStoredColor(s.color, s.color_name).length > 50) e[`styles.${i}.color`] = 'Nama warna maksimal 38 karakter.';
       if (!(Number(s.unit_price) > 0)) e[`styles.${i}.unit_price`] = 'Nilai harus lebih dari 0.';
       if (rowQty(s) <= 0) e[`styles.${i}.qty`] = 'Isi jumlah minimal satu ukuran. Nilai harus lebih dari 0.';
     });
@@ -174,7 +187,7 @@ export default function OrderNewPage() {
     const payloadStyles: NewOrderStyle[] = styles.map((s) => ({
       item_id: s.item_id || null,
       ...(s.item_id ? {} : { type_code: s.type_code, item_name: s.item_name, buyer_style_name: s.item_name }),
-      color: s.color,
+      color: formatStoredColor(s.color, s.color_name),
       unit_price: Number(s.unit_price),
       discount_pct: Number(s.discount_pct) || 0,
       sizes: sizes.filter((z) => Number(s.qty[z]) > 0).map((z) => ({ size: z, qty: Number(s.qty[z]) })),
@@ -373,11 +386,10 @@ export default function OrderNewPage() {
                       </select>
                     </td>
                     <td className="px-2 py-2">
-                      {/* Pemilih warna: bulatan color palette (dengan isian RGB/hex bawaan browser) + isian hex.
-                          Isian hex juga dipakai untuk warna hitam #000000, karena palette tidak memicu
-                          perubahan bila warna yang dipilih sama dengan nilai awalnya. Disimpan sebagai #RRGGBB. */}
+                      {/* Pemilih warna terintegrasi: bulatan color palette + kode hex #RRGGBB + nama warna.
+                          Disimpan ke kolom color sebagai "Nama Warna (#RRGGBB)" atau "#RRGGBB". */}
                       <div
-                        className={`flex min-w-40 items-center gap-2 rounded-md border px-2 py-1 ${
+                        className={`flex min-w-64 items-center gap-2 rounded-md border px-2 py-1 ${
                           errors[`styles.${i}.color`] ? 'border-danger' : 'border-line-strong'
                         }`}
                       >
@@ -387,17 +399,41 @@ export default function OrderNewPage() {
                           title="Klik untuk memilih warna"
                           className="h-7 w-7 shrink-0 cursor-pointer appearance-none overflow-hidden rounded-full border border-line-strong bg-transparent p-0 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-none [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-none"
                           value={isHexColor(s.color) ? s.color : '#000000'}
-                          onChange={(e) => setS(i, { color: e.target.value.toUpperCase() })}
+                          onChange={(e) => {
+                            const hex = e.target.value.toUpperCase();
+                            setS(i, { color: hex, color_name: nearestColorName(hex) });
+                          }}
                         />
                         <input
                           aria-label={`Kode warna style ${i + 1}`}
-                          className="w-20 bg-transparent font-mono text-xs uppercase focus:outline-none"
+                          className="w-[70px] shrink-0 border-r border-line bg-transparent pr-1.5 font-mono text-xs uppercase focus:outline-none"
                           placeholder="#RRGGBB"
                           maxLength={7}
                           value={s.color}
                           onChange={(e) => {
                             const raw = e.target.value.trim().toUpperCase();
-                            setS(i, { color: raw === '' || raw.startsWith('#') ? raw : `#${raw}` });
+                            const nextHex = (raw === '' || raw.startsWith('#') ? raw : `#${raw}`).slice(0, 7);
+                            setS(i, {
+                              color: nextHex,
+                              ...(isHexColor(nextHex) ? { color_name: nearestColorName(nextHex) } : {}),
+                            });
+                          }}
+                        />
+                        <input
+                          aria-label={`Nama warna style ${i + 1}`}
+                          list="garment-color-names"
+                          required
+                          className="w-28 min-w-24 flex-1 bg-transparent text-xs focus:outline-none"
+                          placeholder="Nama warna *"
+                          maxLength={38}
+                          value={s.color_name}
+                          onChange={(e) => {
+                            const name = e.target.value;
+                            const matchedHex = findHexByColorName(name);
+                            setS(i, {
+                              color_name: name,
+                              ...(matchedHex ? { color: matchedHex } : {}),
+                            });
                           }}
                         />
                       </div>
@@ -442,10 +478,17 @@ export default function OrderNewPage() {
               })}
             </tbody>
           </table>
+          <datalist id="garment-color-names">
+            {GARMENT_COLORS.map((c) => (
+              <option key={c.name} value={c.name} />
+            ))}
+          </datalist>
         </div>
         {Object.keys(errors).some((k) => k.startsWith('styles')) && (
           <p className="mt-2 text-xs text-danger">
-            {errors.styles ?? 'Lengkapi isian style yang ditandai merah. Jumlah dan harga harus lebih dari 0.'}
+            {errors.styles ??
+              Object.entries(errors).find(([k]) => k.startsWith('styles.') && k.endsWith('.color'))?.[1] ??
+              'Lengkapi isian style yang ditandai merah. Jumlah dan harga harus lebih dari 0.'}
           </p>
         )}
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-muted">

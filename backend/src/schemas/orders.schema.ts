@@ -36,13 +36,21 @@ const styleSchema = z
     item_name: z.string().trim().max(100).nullish(),
     buyer_style_name: z.string().trim().max(100).nullish(),
     buyer_style_code: z.string().trim().max(30).nullish(),
-    // Warna dipilih dari color picker, disimpan sebagai kode hex #RRGGBB (revisi dosen 17/12)
+    // Warna dipilih dari color picker + nama warna (wajib keduanya), disimpan sebagai "Nama Warna (#RRGGBB)"
     color: z
       .string({ required_error: MSG.REQUIRED })
       .trim()
       .min(1, MSG.REQUIRED)
-      .regex(/^#[0-9A-Fa-f]{6}$/, "Warna harus dipilih dari pemilih warna (format #RRGGBB).")
-      .transform((v) => v.toUpperCase()),
+      .max(50, "Warna maksimal 50 karakter.")
+      .regex(
+        /^(.+?)\s*\((#[0-9A-Fa-f]{6})\)$/,
+        "Nama warna dan kode hex wajib diisi (format: Nama Warna (#RRGGBB)).",
+      )
+      .transform((v) => {
+        const match = v.match(/^(.+?)\s*\((#[0-9A-Fa-f]{6})\)$/);
+        if (!match) return v;
+        return `${match[1].trim()} (${match[2].toUpperCase()})`;
+      }),
     unit_price: positive,
     discount_pct: z.coerce
       .number()
