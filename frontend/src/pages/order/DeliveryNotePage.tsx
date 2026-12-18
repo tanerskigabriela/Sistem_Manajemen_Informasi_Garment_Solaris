@@ -4,7 +4,7 @@ import { Alert, Button } from '../../components/ui';
 import { COMPANY } from '../../lib/company';
 import { formatDate, formatNumber } from '../../lib/format';
 import { orderApi, type DeliveryNote } from '../../lib/api/order';
-import { sortSizes, useLoad } from './shared';
+import { ColorChip, sortSizes, useLoad } from './shared';
 
 // SCR-17 Surat Jalan (FSD 2.15, mockup Gambar 3.17). Siap cetak, tanpa harga.
 // Backend mengirim satu baris per ukuran; di sini digabung jadi satu baris per style dengan kolom ukuran.
@@ -98,7 +98,7 @@ export default function DeliveryNotePage() {
                 <td className="px-2 py-2">{i + 1}</td>
                 <td className="px-2 py-2">{l.item_code}</td>
                 <td className="px-2 py-2">{l.item_name}</td>
-                <td className="px-2 py-2">{l.color}</td>
+                <td className="px-2 py-2"><ColorChip color={l.color} /></td>
                 {sizes.map((z) => (
                   <td key={z} className="px-2 py-2">
                     {l.qty[z] ? formatNumber(l.qty[z]) : ''}

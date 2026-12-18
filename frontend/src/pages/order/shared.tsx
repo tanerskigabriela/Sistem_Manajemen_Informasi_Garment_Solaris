@@ -219,7 +219,11 @@ export function ColorChip({ color }: { color: string | null | undefined }) {
   if (!isHexColor(color)) return <>{color ?? '—'}</>;
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      <span className="inline-block h-3.5 w-3.5 rounded-full border border-line-strong" style={{ backgroundColor: color }} />
+      <span
+        className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-line-strong"
+        // print-color-adjust supaya bulatan warna tetap tercetak di Konfirmasi Order dan Surat Jalan
+        style={{ backgroundColor: color, printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
+      />
       <span className="font-mono text-xs">{color.toUpperCase()}</span>
     </span>
   );

@@ -36,7 +36,7 @@ export class PriceHistoryRepository extends BaseRepository<PriceHistoryRow> {
     super("garment.order_details");
   }
 
-  // Tanpa filter: 500 baris terbaru langsung tampil. Kata kunci mencari kode barang,
+  // Tanpa filter: 500 style order terbaru langsung tampil. Kata kunci mencari kode barang,
   // nama barang/style, atau nama/kode buyer. Filter lain dicocokkan persis.
   // Semua status ikut (termasuk Ditolak dan Ditarik), urut tanggal order terbaru.
   async search(filter: PriceHistoryQuery): Promise<PriceHistoryRow[]> {
@@ -69,22 +69,32 @@ export class PriceHistoryRepository extends BaseRepository<PriceHistoryRow> {
       where.push("o.order_date <= @date_to");
     }
     const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+    // TOP 500 dibatasi per style order (order_details) DULU, baru digabung ke bahan,
+    // supaya daftar bahan style terakhir tidak terpotong.
     const result = await request.query<PriceHistoryRow>(`
-        SELECT TOP 500
-               d.id AS order_detail_id, o.id AS order_id, o.order_code,
+        WITH top_details AS (
+          SELECT TOP 500 d.id
+          FROM garment.order_details d
+          JOIN garment.orders o ON o.id = d.order_id
+          JOIN garment.items i ON i.id = d.item_id
+          JOIN garment.buyers b ON b.id = o.buyer_id
+          ${whereSql}
+          ORDER BY o.order_date DESC, o.order_code DESC, i.item_code, d.color
+        )
+        SELECT d.id AS order_detail_id, o.id AS order_id, o.order_code,
                CONVERT(CHAR(10), o.order_date, 23) AS order_date, o.status AS order_status,
                o.scheme, o.currency, b.id AS buyer_id, b.buyer_code, b.buyer_name,
                i.id AS item_id, i.buyer_id AS item_buyer_id, i.item_code, i.item_name,
                i.buyer_style_name, i.type_code, d.color, d.unit_price, d.discount_pct,
                rm.material_name, om.material_price, om.unit AS material_unit,
                om.source AS material_source
-        FROM garment.order_details d
+        FROM top_details t
+        JOIN garment.order_details d ON d.id = t.id
         JOIN garment.orders o ON o.id = d.order_id
         JOIN garment.items i ON i.id = d.item_id
         JOIN garment.buyers b ON b.id = o.buyer_id
         LEFT JOIN garment.order_materials om ON om.order_detail_id = d.id
         LEFT JOIN garment.raw_materials rm ON rm.id = om.material_id
-        ${whereSql}
         ORDER BY o.order_date DESC, o.order_code DESC, i.item_code, d.color, rm.material_name`);
     return result.recordset;
   }

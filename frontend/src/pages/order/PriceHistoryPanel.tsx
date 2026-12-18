@@ -58,7 +58,7 @@ export default function PriceHistoryPanel({
   // 2. Tampilkan data sesuai filter (semua filter boleh kosong)
   async function search(f = filter) {
     if (f.date_from && f.date_to && f.date_from > f.date_to) {
-      setDateError('Tanggal akhir tidak boleh sebelum tanggal awal.');
+      setDateError('Tanggal awal tidak boleh melebihi tanggal akhir.');
       return;
     }
     setDateError(null);
@@ -164,14 +164,20 @@ export default function PriceHistoryPanel({
           label="Tanggal order dari"
           type="date"
           value={filter.date_from}
-          onChange={(e) => set({ date_from: e.target.value })}
+          onChange={(e) => {
+            set({ date_from: e.target.value });
+            setDateError(null);
+          }}
         />
         <Input
           label="Sampai"
           type="date"
           value={filter.date_to}
           min={filter.date_from || undefined}
-          onChange={(e) => set({ date_to: e.target.value })}
+          onChange={(e) => {
+            set({ date_to: e.target.value });
+            setDateError(null);
+          }}
           error={dateError ?? undefined}
         />
         <div className="flex items-end gap-2">

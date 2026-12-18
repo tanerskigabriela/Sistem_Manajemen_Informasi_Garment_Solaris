@@ -149,26 +149,17 @@ export const listItemsQuery = z.object({
 // FSD 2.5 Riwayat Harga (SCR-07), revisi dosen 17/12:
 // data langsung tampil tanpa kata kunci; filter jenis produk, status, skema, dan rentang tanggal order.
 const emptyToUndefined = (v: unknown) => (v === "" || v === null ? undefined : v);
-const dateParam = z.preprocess(
-  emptyToUndefined,
-  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal YYYY-MM-DD.").optional(),
-);
 export const priceHistoryQuery = z
   .object({
     q: z.preprocess(emptyToUndefined, z.string().trim().max(100).optional()),
     type_code: z.preprocess(emptyToUndefined, z.enum(["CL", "KM", "KS", "PL", "DR", "JK", "SR"]).optional()),
-    status: z.preprocess(
-      emptyToUndefined,
-      z
-        .enum(["MENUNGGU_PERSETUJUAN", "DISETUJUI", "DITOLAK", "DITARIK", "DALAM_PRODUKSI", "SELESAI", "DIBATALKAN"])
-        .optional(),
-    ),
+    status: z.preprocess(emptyToUndefined, z.nativeEnum(ORDER_STATUS).optional()),
     scheme: z.preprocess(emptyToUndefined, z.enum(["CMT", "FOB"]).optional()),
-    date_from: dateParam,
-    date_to: dateParam,
+    date_from: z.preprocess(emptyToUndefined, isoDate.optional()),
+    date_to: z.preprocess(emptyToUndefined, isoDate.optional()),
   })
   .refine((v) => !v.date_from || !v.date_to || v.date_from <= v.date_to, {
-    message: "Tanggal akhir tidak boleh sebelum tanggal awal.",
+    message: MSG.DATE_RANGE,
     path: ["date_to"],
   });
 
