@@ -6,7 +6,7 @@ import { formatDate, formatNumber } from '../../lib/format';
 import { parseApiError } from '../../lib/http';
 import { orderApi, type Expedition, type ReadyToShip, type ShipmentRow } from '../../lib/api/order';
 import { MSG_REQUIRED } from '../../lib/validation';
-import { Card, DataTable, PageHeader, sortSizes, today, useLoad } from './shared';
+import { Card, ColorChip, DataTable, PageHeader, sortSizes, today, useLoad } from './shared';
 
 // SCR-16 Pengiriman (FSD 2.15, mockup Gambar 3.16). Catat hanya PPIC; Pimpinan melihat riwayat.
 // Satu surat jalan dapat memuat beberapa style dari order yang sama.
@@ -236,7 +236,7 @@ export default function ShipmentPage() {
                         </td>
                         <td className="px-3 py-2">{s.item_code}</td>
                         <td className="px-3 py-2">{s.item_name}</td>
-                        <td className="px-3 py-2">{s.color}</td>
+                        <td className="px-3 py-2"><ColorChip color={s.color} /></td>
                         <td className="px-3 py-2">{formatNumber(s.style_ready_qty)}</td>
                         {sizes.map((size) => {
                           const z = s.sizes.find((x) => x.size === size);

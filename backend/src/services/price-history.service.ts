@@ -17,7 +17,7 @@ export class PriceHistoryService extends BaseService {
   private readonly repo = new PriceHistoryRepository();
 
   async search(query: PriceHistoryQuery) {
-    const rows = await this.repo.search(query.q);
+    const rows = await this.repo.search(query);
     const byDetail = new Map<
       string,
       Omit<

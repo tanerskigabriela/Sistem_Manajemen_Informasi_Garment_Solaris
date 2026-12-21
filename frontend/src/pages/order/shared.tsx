@@ -211,6 +211,113 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[] = []) {
 
 export const today = () => new Date().toISOString().slice(0, 10);
 
+// Warna style disimpan sebagai "Nama Warna (#RRGGBB)" atau "#RRGGBB" (revisi dosen 17/12).
+// Data lama yang masih berupa nama warna (mis. "Navy") tetap ditampilkan sebagai teks.
+export const isHexColor = (v: string | null | undefined): boolean => /^#[0-9A-Fa-f]{6}$/.test(v ?? '');
+
+export const GARMENT_COLORS: ReadonlyArray<{ name: string; hex: string }> = [
+  { name: 'Hitam', hex: '#000000' },
+  { name: 'Putih', hex: '#FFFFFF' },
+  { name: 'Broken White', hex: '#F5F5F0' },
+  { name: 'Cream', hex: '#EFE5D5' },
+  { name: 'Beige', hex: '#D8C7B2' },
+  { name: 'Khaki', hex: '#C3B091' },
+  { name: 'Mocca', hex: '#8B6F56' },
+  { name: 'Cokelat Tua', hex: '#4B3621' },
+  { name: 'Abu Muda', hex: '#C8CCD0' },
+  { name: 'Abu Tua', hex: '#5A6068' },
+  { name: 'Charcoal', hex: '#36393F' },
+  { name: 'Maroon', hex: '#7A1F2B' },
+  { name: 'Merah', hex: '#C62828' },
+  { name: 'Terracotta', hex: '#B85D43' },
+  { name: 'Coral', hex: '#E07A5F' },
+  { name: 'Dusty Pink', hex: '#D4A5A5' },
+  { name: 'Pink Muda', hex: '#F2C6DE' },
+  { name: 'Fuchsia', hex: '#C2185B' },
+  { name: 'Burgundy', hex: '#5C162E' },
+  { name: 'Mustard', hex: '#C99A2E' },
+  { name: 'Kuning', hex: '#E6C229' },
+  { name: 'Sage', hex: '#8FA382' },
+  { name: 'Mint', hex: '#A8D5BA' },
+  { name: 'Olive', hex: '#556B2F' },
+  { name: 'Hijau Army', hex: '#4B5320' },
+  { name: 'Hijau Botol', hex: '#1B4D3E' },
+  { name: 'Tosca', hex: '#2A9D8F' },
+  { name: 'Biru Langit', hex: '#7FB3D5' },
+  { name: 'Denim', hex: '#4A6FA5' },
+  { name: 'Biru Benhur', hex: '#1D4ED8' },
+  { name: 'Navy', hex: '#1B2A4A' },
+  { name: 'Lilac', hex: '#B8A1D9' },
+  { name: 'Ungu Tua', hex: '#4A235A' },
+];
+
+function hexToRgb(hex: string): [number, number, number] {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+export function nearestColorName(hex: string): string {
+  if (!isHexColor(hex)) return '';
+  const [r1, g1, b1] = hexToRgb(hex);
+  let best = GARMENT_COLORS[0];
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const c of GARMENT_COLORS) {
+    const [r2, g2, b2] = hexToRgb(c.hex);
+    const dr = r1 - r2;
+    const dg = g1 - g2;
+    const db = b1 - b2;
+    const dist = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = c;
+    }
+  }
+  return best.name;
+}
+
+export function findHexByColorName(name: string): string | null {
+  const q = name.trim().toLowerCase();
+  if (!q) return null;
+  return GARMENT_COLORS.find((c) => c.name.toLowerCase() === q)?.hex ?? null;
+}
+
+export function formatStoredColor(hex: string, name: string): string {
+  const cleanHex = hex.trim().toUpperCase();
+  const cleanName = name.trim();
+  return cleanName ? `${cleanName} (${cleanHex})` : cleanHex;
+}
+
+export function parseStoredColor(v: string | null | undefined): { hex: string | null; name: string | null } {
+  const raw = (v ?? '').trim();
+  if (!raw) return { hex: null, name: null };
+  if (isHexColor(raw)) return { hex: raw.toUpperCase(), name: null };
+  const match = raw.match(/^(.+?)\s*\((#[0-9A-Fa-f]{6})\)$/);
+  if (match) return { name: match[1].trim(), hex: match[2].toUpperCase() };
+  return { hex: null, name: raw };
+}
+
+export function ColorChip({ color }: { color: string | null | undefined }) {
+  const { hex, name } = parseStoredColor(color);
+  if (!hex) return <>{name ?? '—'}</>;
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <span
+        className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-line-strong"
+        // print-color-adjust supaya bulatan warna tetap tercetak di Konfirmasi Order dan Surat Jalan
+        style={{ backgroundColor: hex, printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
+      />
+      {name ? (
+        <>
+          <span>{name}</span>
+          <span className="font-mono text-xs text-ink-muted">({hex})</span>
+        </>
+      ) : (
+        <span className="font-mono text-xs">{hex}</span>
+      )}
+    </span>
+  );
+}
+
 // Urutan ukuran yang umum supaya kolom ukuran tampil S, M, L, XL, ...
 const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 export function sortSizes(sizes: string[]): string[] {

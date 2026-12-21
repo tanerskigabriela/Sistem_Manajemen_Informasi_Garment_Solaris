@@ -5,7 +5,7 @@ import { formatCurrency, formatDate, formatNumber, formatPercent } from '../../l
 import { parseApiError } from '../../lib/http';
 import { orderApi } from '../../lib/api/order';
 import { reasonRequired } from '../../lib/validation';
-import { BackLink, Card, DataTable, PageHeader, SuccessButton, useLoad } from './shared';
+import { BackLink, Card, ColorChip, DataTable, PageHeader, SuccessButton, useLoad } from './shared';
 
 // SCR-08 Persetujuan, tab Order, halaman 2 (/persetujuan/order/{id}). Hanya Pimpinan.
 // 3 rincian order, 4 alasan, 5 Setujui, 6 Tolak (FSD 2.6). Setelah diputuskan kembali ke daftar.
@@ -82,7 +82,7 @@ export default function ApprovalDetailPage() {
               columns={[
                 { key: 'kode', header: 'Kode barang', render: (d: D) => d.item_code },
                 { key: 'style', header: 'Style', render: (d: D) => d.buyer_style_name ?? d.item_name },
-                { key: 'warna', header: 'Warna', render: (d: D) => d.color },
+                { key: 'warna', header: 'Warna', render: (d: D) => <ColorChip color={d.color} /> },
                 { key: 'qty', header: 'Jumlah', align: 'right', render: (d: D) => formatNumber(d.sizes.reduce((a, z) => a + z.qty - z.cancelled_qty, 0)) },
                 { key: 'harga', header: 'Harga/pcs', align: 'right', render: (d: D) => formatCurrency(d.unit_price, o.currency) },
               ]}

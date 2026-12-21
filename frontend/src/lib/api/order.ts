@@ -37,7 +37,16 @@ export interface Item {
   base_price?: number | null;
 }
 
-// SCR-07 Riwayat Harga (GET /price-history)
+// SCR-07 Riwayat Harga (GET /price-history). Semua filter boleh kosong.
+export interface PriceHistoryFilter {
+  q?: string;
+  type_code?: string;
+  status?: string;
+  scheme?: string;
+  date_from?: string;
+  date_to?: string;
+}
+
 export interface PriceHistoryRow {
   order_detail_id: string;
   order_id: string;
@@ -412,7 +421,7 @@ export const orderApi = {
   productTypes: () => get<ProductType[]>('/product-types'),
   orderLevels: () => get<OrderLevel[]>('/order-levels'),
   items: (buyerId: string) => get<Item[]>('/items', { buyer_id: buyerId }),
-  priceHistory: (q: string) => get<PriceHistoryRow[]>('/price-history', { q }),
+  priceHistory: (filter: PriceHistoryFilter) => get<PriceHistoryRow[]>('/price-history', clean(filter)),
 
   buyers: (params: { page?: number; q?: string; per_page?: number }) => getPaged<Buyer>('/buyers', clean(params)),
   buyer: (id: string) => get<Buyer>(`/buyers/${id}`),
