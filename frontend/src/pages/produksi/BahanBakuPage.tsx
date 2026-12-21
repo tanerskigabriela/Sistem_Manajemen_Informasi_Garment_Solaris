@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Input, RadioGroup, Select } from '../../components/ui';
 import { orderApi } from '../../lib/api/order';
-import { produksiApi, type MaterialInput, type OrderMaterial } from '../../lib/api/produksi';
+import { produksiApi, type MaterialInput, type MaterialRequirement, type OrderMaterial } from '../../lib/api/produksi';
 import { formatNumber } from '../../lib/format';
 import { parseApiError, toFieldErrorMap } from '../../lib/http';
 import { mustBeChecked, positiveNumber, required, validateForm } from '../../lib/validation';
@@ -43,6 +43,12 @@ export default function BahanBakuPage() {
   const [styleId, setStyleId] = useState('');
   const order = useLoad(() => (orderId ? orderApi.order(orderId) : Promise.resolve(null)), [orderId]);
   const style = useLoad(() => (styleId ? produksiApi.styleMaterials(styleId) : Promise.resolve(null)), [styleId]);
+  // Revisi C3: jumlah acuan dari BOM (garment.fn_material_requirement)
+  const requirement = useLoad(
+    () => (styleId ? produksiApi.materialRequirement(styleId) : Promise.resolve(null)),
+    [styleId],
+  );
+  const reqRows = requirement.data?.items ?? [];
 
   const [editing, setEditing] = useState<OrderMaterial | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -137,6 +143,7 @@ export default function BahanBakuPage() {
       }
       startEdit(null);
       await style.reload();
+      await requirement.reload();
     } catch (err) {
       const api = parseApiError(err);
       setFormError(api.message);
@@ -147,11 +154,44 @@ export default function BahanBakuPage() {
     }
   }
 
+  // Peringatan bila jumlah yang dicatat kurang dari kebutuhan BOM (tidak memblokir simpan).
+  const reqOfMaterial = reqRows.find((r) => r.material_id.toLowerCase() === form.material_id.toLowerCase());
+  const reqHint = (() => {
+    if (!reqOfMaterial) return form.material_id && reqRows.length > 0 ? 'Bahan ini tidak ada di BOM style ini.' : undefined;
+    const already = Number(reqOfMaterial.recorded_qty) - (editing && editing.material_id.toLowerCase() === form.material_id.toLowerCase() ? Number(editing.qty) : 0);
+    const need = Number(reqOfMaterial.required_qty) - already;
+    const typed = toNumber(form.qty);
+    const base = `Kebutuhan BOM ${formatNumber(reqOfMaterial.required_qty)} ${reqOfMaterial.unit}, sudah tercatat ${formatNumber(already)}.`;
+    if (!Number.isNaN(typed) && need > 0 && typed < need) {
+      return `${base} Masih kurang ${formatNumber(need - typed)} ${reqOfMaterial.unit}.`;
+    }
+    return base;
+  })();
+
   const styles = order.data?.details ?? [];
   const materialOptions = (rawMaterials.data ?? []).map((r) => ({
     value: r.id,
     label: `${r.material_name}${r.color ? ` (${r.color})` : ''} · ${r.category_name}`,
   }));
+
+  const reqColumns: Col<MaterialRequirement>[] = [
+    { key: 'bahan', header: 'Bahan', render: (r) => `${r.material_code} · ${r.material_name}` },
+    { key: 'perpcs', header: 'Per pcs', align: 'right', render: (r) => `${formatNumber(r.qty_per_pcs)} ${r.unit}` },
+    { key: 'waste', header: 'Waste', align: 'right', render: (r) => `${formatNumber(r.waste_tolerance_pct)}%` },
+    { key: 'butuh', header: 'Kebutuhan', align: 'right', render: (r) => `${formatNumber(r.required_qty)} ${r.unit}` },
+    { key: 'catat', header: 'Tercatat', align: 'right', render: (r) => formatNumber(r.recorded_qty) },
+    {
+      key: 'kurang',
+      header: 'Kurang',
+      align: 'right',
+      render: (r) =>
+        Number(r.shortage_qty) > 0 ? (
+          <span className="font-semibold text-danger">{formatNumber(r.shortage_qty)}</span>
+        ) : (
+          <Badge tone="success">Cukup</Badge>
+        ),
+    },
+  ];
 
   const columns: Col<OrderMaterial>[] = [
     { key: 'bahan', header: 'Bahan', render: (m) => m.material_name },
@@ -221,7 +261,18 @@ export default function BahanBakuPage() {
               options={materialOptions}
               error={errors.material_id}
             />
-            <Input label="Jumlah" required type="number" min={0} step="any" disabled={locked} value={form.qty} onChange={(e) => set('qty', e.target.value)} error={errors.qty} />
+            <Input
+              label="Jumlah"
+              required
+              type="number"
+              min={0}
+              step="any"
+              disabled={locked}
+              value={form.qty}
+              onChange={(e) => set('qty', e.target.value)}
+              error={errors.qty}
+              hint={reqHint}
+            />
             <Input label="Satuan" required disabled={locked} value={form.unit} onChange={(e) => set('unit', e.target.value)} error={errors.unit} />
             <RadioGroup
               name="asal-bahan"
@@ -337,6 +388,24 @@ export default function BahanBakuPage() {
           )}
         </Card>
       </div>
+
+      {/* Revisi C3: asal-usul jumlah bahan = BOM × jumlah order × (1 + toleransi waste) */}
+      {styleId && (
+        <Card className="mt-5" title="Kebutuhan bahan dari BOM">
+          <DataTable
+            columns={reqColumns}
+            rows={reqRows}
+            rowKey={(r) => r.material_id}
+            loading={requirement.loading}
+            error={requirement.error}
+            onRetry={requirement.reload}
+            emptyMessage="Barang pada style ini belum punya BOM (Master Produksi > BOM)."
+          />
+          <p className="mt-3 text-[12px] text-ink-muted">
+            Kebutuhan = jumlah per pcs × jumlah order (dikurangi batal) × (1 + toleransi waste), dihitung oleh garment.fn_material_requirement.
+          </p>
+        </Card>
+      )}
     </div>
   );
 }

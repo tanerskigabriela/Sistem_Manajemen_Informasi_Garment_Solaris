@@ -91,6 +91,32 @@ router.get('/purchase-orders', async (req: Request, res: Response, next: NextFun
   }
 });
 
+// Revisi C4: saran jumlah pesan dari kebutuhan BOM order (garment.fn_po_suggestion).
+// Didaftarkan SEBELUM /purchase-orders/:id supaya "suggestion" tidak dianggap id.
+router.get('/purchase-orders/suggestion', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const orderId = typeof req.query.order_id === 'string' ? req.query.order_id.trim() : '';
+    const supplierId = typeof req.query.supplier_id === 'string' ? req.query.supplier_id.trim() : '';
+    const errors: FieldError[] = [];
+    if (!UUID_RE.test(orderId)) errors.push({ field: 'order_id', message: 'Order wajib dipilih.' });
+    if (!UUID_RE.test(supplierId)) errors.push({ field: 'supplier_id', message: 'Supplier wajib dipilih.' });
+    if (errors.length > 0) throw smbdError(SMBD_ERROR.VALIDATION, undefined, errors);
+
+    const pool = await getPool('smbd');
+    const result = await pool
+      .request()
+      .input('order_id', sql.UniqueIdentifier, orderId)
+      .input('supplier_id', sql.UniqueIdentifier, supplierId)
+      .query(`
+        SELECT * FROM garment.fn_po_suggestion(@order_id, @supplier_id)
+        ORDER BY is_offered DESC, material_code;
+      `);
+    sendSuccess(res, result.recordset);
+  } catch (err) {
+    next(mapSmbdSqlError(err) ?? err);
+  }
+});
+
 router.get('/purchase-orders/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id;
@@ -140,14 +166,14 @@ const createPoSchema = z.object({
   order_id: z.preprocess((v) => (v === '' ? null : v), z.string().uuid().nullable().optional()),
   required_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal dibutuhkan berformat YYYY-MM-DD.'),
   incoterm: z.preprocess((v) => (v === '' ? null : v), z.enum(['EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'DAP', 'DDP']).nullable().optional()),
-  currency: z.string().length(3).optional().default('IDR'),
+  // Revisi C2: mata uang dan harga satuan TIDAK diambil dari form, tetapi dari
+  // garment.supplier_materials (harga penawaran supplier). Isian lama diabaikan.
   exchange_rate: z.coerce.number().positive().optional().default(1),
   items: z
     .array(
       z.object({
         material_id: z.string().uuid('Bahan baku wajib dipilih.'),
         ordered_qty: z.coerce.number().positive('Jumlah pesan harus lebih dari 0.'),
-        unit_price: z.coerce.number().positive('Harga satuan harus lebih dari 0.'),
       }),
     )
     .min(1, 'Minimal satu item bahan baku harus ditambahkan.'),
@@ -171,6 +197,51 @@ router.post('/purchase-orders', async (req: Request, res: Response, next: NextFu
         { field: 'items', message: 'Terdapat bahan baku ganda.' },
       ]);
     }
+
+    // Revisi C2: harga satuan dan mata uang diambil dari harga penawaran supplier.
+    const offerReq = (await getPool('smbd')).request().input('supplier_id', sql.UniqueIdentifier, d.supplier_id);
+    const matParams = matIds.map((id, idx) => {
+      offerReq.input(`m_${idx}`, sql.UniqueIdentifier, id);
+      return `@m_${idx}`;
+    });
+    const offerRes = await offerReq.query<{
+      material_id: string;
+      offer_price: number;
+      currency: string;
+      minimum_order: number;
+    }>(`
+      SELECT CAST(material_id AS VARCHAR(36)) AS material_id, offer_price, currency, minimum_order
+      FROM garment.supplier_materials
+      WHERE supplier_id = @supplier_id AND material_id IN (${matParams.join(', ')});
+    `);
+    const offers = new Map(offerRes.recordset.map((o) => [o.material_id.toLowerCase(), o]));
+
+    const offerErrors: FieldError[] = [];
+    d.items.forEach((it, idx) => {
+      const o = offers.get(it.material_id.toLowerCase());
+      if (!o) {
+        offerErrors.push({
+          field: `items.${idx}.material_id`,
+          message: 'Bahan ini belum punya harga penawaran dari supplier tersebut (Master Produksi > Harga Supplier).',
+        });
+      } else if (it.ordered_qty < Number(o.minimum_order)) {
+        offerErrors.push({
+          field: `items.${idx}.ordered_qty`,
+          message: `Jumlah pesan minimal ${Number(o.minimum_order)} sesuai minimum pesan supplier.`,
+        });
+      }
+    });
+    if (offerErrors.length > 0) {
+      throw smbdError(SMBD_ERROR.VALIDATION, offerErrors[0].message, offerErrors);
+    }
+    const currencies = new Set(offerRes.recordset.map((o) => o.currency.trim()));
+    if (currencies.size > 1) {
+      throw smbdError(SMBD_ERROR.VALIDATION, 'Harga penawaran bahan dalam satu PO harus memakai mata uang yang sama.', [
+        { field: 'items', message: 'Mata uang harga penawaran berbeda-beda.' },
+      ]);
+    }
+    const poCurrency = [...currencies][0] ?? 'IDR';
+    const poRate = poCurrency === 'IDR' ? 1 : d.exchange_rate;
 
     const { device, ip_address } = getRequestMeta(req);
     // tanggal lokal (WIB), bukan UTC, supaya PO sebelum jam 07.00 tidak tercatat kemarin
@@ -202,8 +273,8 @@ router.post('/purchase-orders', async (req: Request, res: Response, next: NextFu
             .input('po_date', sql.Date, today)
             .input('required_date', sql.Date, d.required_date)
             .input('incoterm', sql.VarChar(3), d.incoterm ?? null)
-            .input('currency', sql.Char(3), d.currency)
-            .input('exchange_rate', sql.Decimal(12, 4), d.exchange_rate)
+            .input('currency', sql.Char(3), poCurrency)
+            .input('exchange_rate', sql.Decimal(12, 4), poRate)
             .query<{ id: string }>(`
               -- OUTPUT wajib INTO karena tabel punya trigger (error 334)
               DECLARE @new TABLE (id UNIQUEIDENTIFIER);
@@ -221,7 +292,7 @@ router.post('/purchase-orders', async (req: Request, res: Response, next: NextFu
               .input('po_id', sql.UniqueIdentifier, poId)
               .input('material_id', sql.UniqueIdentifier, item.material_id)
               .input('ordered_qty', sql.Decimal(12, 2), item.ordered_qty)
-              .input('unit_price', sql.Decimal(16, 2), item.unit_price)
+              .input('unit_price', sql.Decimal(16, 2), Number(offers.get(item.material_id.toLowerCase())?.offer_price))
               .query(`
                 INSERT INTO garment.purchase_order_items (po_id, material_id, ordered_qty, unit_price)
                 VALUES (@po_id, @material_id, @ordered_qty, @unit_price);
@@ -234,7 +305,14 @@ router.post('/purchase-orders', async (req: Request, res: Response, next: NextFu
             action_type: ACTION_TYPE.TAMBAH,
             resource_type: 'garment.purchase_orders',
             resource_id: poId,
-            new_values: { po_no: poNo, supplier_id: d.supplier_id, item_count: d.items.length },
+            new_values: {
+              po_no: poNo,
+              supplier_id: d.supplier_id,
+              order_id: d.order_id ?? null,
+              currency: poCurrency,
+              item_count: d.items.length,
+              price_source: 'garment.supplier_materials',
+            },
             device,
             ip_address,
           });
@@ -719,21 +797,51 @@ router.post('/stock-counts', async (req: Request, res: Response, next: NextFunct
         `);
 
       const row = insRes.recordset[0] as Record<string, unknown>;
+
+      // Revisi C8: selisih opname langsung dicatat sebagai mutasi PENYESUAIAN
+      // lewat garment.sp_apply_stock_count (memanggil sp_record_stock_movement).
+      const adjRes = await new sql.Request(tx)
+        .input('stock_count_id', sql.UniqueIdentifier, String(row.id))
+        .input('employee_id', sql.UniqueIdentifier, actor.employee_id)
+        .output('adjusted_qty', sql.Decimal(12, 2))
+        .output('result', sql.VarChar(20))
+        .execute('garment.sp_apply_stock_count');
+      const adjResult = String(adjRes.output.result ?? '');
+      const adjustedQty = Number(adjRes.output.adjusted_qty ?? 0);
+      if (adjResult === 'STOK_KURANG') {
+        throw smbdError(
+          SMBD_ERROR.RULE_REJECTED,
+          'Stok sistem di rak ini sebagian sudah dialokasikan, sehingga selisih opname tidak bisa disesuaikan otomatis.',
+        );
+      }
+      if (adjResult !== 'SUCCESS' && adjResult !== 'NO_DIFF') {
+        throw smbdError(SMBD_ERROR.RULE_REJECTED, `Penyesuaian stok gagal (${adjResult}).`);
+      }
+
       await logActivity(tx, {
         user_id: actor.user_id,
         username: actor.username,
         action_type: ACTION_TYPE.TAMBAH,
         resource_type: 'garment.stock_counts',
         resource_id: String(row.id ?? ''),
-        new_values: { system_stock: systemStock, physical_stock: d.physical_stock },
+        new_values: {
+          system_stock: systemStock,
+          physical_stock: d.physical_stock,
+          adjusted_qty: adjustedQty,
+        },
         device,
         ip_address,
       });
 
-      return { ...row, difference: d.physical_stock - systemStock };
+      return { ...row, difference: d.physical_stock - systemStock, adjusted_qty: adjustedQty };
     }, 'smbd');
 
-    sendSuccess(res, created, 'Hasil stock opname berhasil dicatat.', undefined, 201);
+    const adj = Number((created as { adjusted_qty?: number }).adjusted_qty ?? 0);
+    const msg =
+      adj === 0
+        ? 'Hasil stock opname berhasil dicatat. Tidak ada selisih.'
+        : `Hasil stock opname dicatat dan stok disesuaikan ${adj > 0 ? '+' : ''}${adj} (mutasi PENYESUAIAN).`;
+    sendSuccess(res, created, msg, undefined, 201);
   } catch (err) {
     next(mapSmbdSqlError(err) ?? err);
   }

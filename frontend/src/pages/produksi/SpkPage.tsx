@@ -109,6 +109,21 @@ export default function SpkPage() {
   );
 }
 
+// Revisi C5: tanggal lokal dan penambahan hari kerja (Minggu tidak dihitung)
+function todayLocalStr(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function addWorkDays(start: string, days: number): string {
+  const d = new Date(`${start}T00:00:00`);
+  let added = 0;
+  while (added < days) {
+    d.setDate(d.getDate() + 1);
+    if (d.getDay() !== 0) added += 1;
+  }
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function SubmitSpkForm({ initialOrderId, onDone }: { initialOrderId: string; onDone: (message: string) => Promise<void> }) {
   const orders = useProductionOrders();
   const [orderId, setOrderId] = useState(initialOrderId);
@@ -154,9 +169,28 @@ function SubmitSpkForm({ initialOrderId, onDone }: { initialOrderId: string; onD
     setLineId(first ? first.id : '');
   }, [lines.data]);
 
+  // Revisi C5: perkiraan target selesai dari kapasitas lini.
+  // Perkiraan = hari ini + pembulatan ke atas (jumlah SPK ÷ kapasitas pcs/hari) hari kerja (Minggu dilewati),
+  // dan tidak boleh melewati deadline order.
+  const totalQty = sizes.reduce((a, z) => a + (Number(z.qty) || 0), 0);
+  const line = (lines.data ?? []).find((l) => l.id === lineId);
+  const capacity = Number(line?.capacity_pcs_per_day ?? 0);
+  const workDays = capacity > 0 && totalQty > 0 ? Math.ceil(totalQty / capacity) : 0;
+  const estimatedDate = workDays > 0 ? addWorkDays(todayLocalStr(), workDays) : '';
+  const deadline = order.data?.deadline ? String(order.data.deadline).slice(0, 10) : '';
+  const [autoTarget, setAutoTarget] = useState(true);
+  useEffect(() => {
+    if (autoTarget && estimatedDate) setTargetDate(estimatedDate);
+  }, [autoTarget, estimatedDate]);
+  const targetHint = estimatedDate
+    ? `Perkiraan ${formatDate(estimatedDate)}: ${formatNumber(totalQty)} pcs ÷ ${formatNumber(capacity)} pcs/hari = ${workDays} hari kerja.` +
+      (deadline && estimatedDate > deadline ? ` Melewati deadline order (${formatDate(deadline)}).` : '')
+    : undefined;
+
   function reset() {
     setStyleId('');
     setTargetDate('');
+    setAutoTarget(true);
     setConfirmed(false);
     setErrors({});
     setFormError(null);
@@ -176,6 +210,9 @@ function SubmitSpkForm({ initialOrderId, onDone }: { initialOrderId: string; onD
     // Jumlah per ukuran: wajib, bilangan bulat, > 0, dan tidak melebihi sisa order ukuran itu (KONTRAK 14.5)
     const sizeRule = [required(), positiveNumber(), integerNumber(MSG_POSITIVE_NUMBER)];
     if (sizes.length === 0) e.sizes = MSG_REQUIRED;
+    if (!e.target_date && deadline && targetDate > deadline) {
+      e.target_date = `Target selesai tidak boleh melewati deadline order (${formatDate(deadline)}).`;
+    }
     else {
       const bad = sizes.map((s) => validateForm({ qty: s.qty }, { qty: sizeRule }).qty).find(Boolean);
       const over = sizes.find((s) => toNumber(s.qty) > s.remaining);
@@ -249,7 +286,19 @@ function SubmitSpkForm({ initialOrderId, onDone }: { initialOrderId: string; onD
           })}
           error={errors.order_detail_id}
         />
-        <Input label="Target selesai" required type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} error={errors.target_date} />
+        <Input
+          label="Target selesai"
+          required
+          type="date"
+          value={targetDate}
+          max={deadline || undefined}
+          onChange={(e) => {
+            setAutoTarget(false);
+            setTargetDate(e.target.value);
+          }}
+          error={errors.target_date}
+          hint={targetHint}
+        />
         <Select
           label="Lini produksi"
           required
