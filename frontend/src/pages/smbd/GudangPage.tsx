@@ -125,12 +125,18 @@ function PurchaseOrdersTab() {
     };
   }, [supplierId]);
 
-  const offerOf = (materialId: string) => offers.find((o) => o.material_id === materialId);
+  // UUID dibandingkan tanpa membedakan huruf besar/kecil
+  const offerOf = (materialId: string) =>
+    materialId ? offers.find((o) => o.material_id.toLowerCase() === materialId.toLowerCase()) : undefined;
   const offerOptions = offers.map((o) => ({
     value: o.material_id,
     label: `${o.material_label} · ${fmtNum(o.offer_price)} ${o.currency}`,
   }));
-  const poCurrency = offers[0]?.currency ?? '-';
+  // Mata uang PO mengikuti harga penawaran bahan yang dipilih (backend menolak bila berbeda-beda)
+  const pickedCurrencies = [
+    ...new Set(items.map((it) => offerOf(it.material_id)?.currency).filter((c): c is string => Boolean(c))),
+  ];
+  const poCurrency = pickedCurrencies.length === 1 ? pickedCurrencies[0] : pickedCurrencies.length > 1 ? 'campuran' : '-';
   const poTotal = items.reduce((sum, it) => {
     const o = offerOf(it.material_id);
     return sum + (o ? Number(o.offer_price) * Number(it.ordered_qty || 0) : 0);
@@ -492,6 +498,9 @@ function PurchaseOrdersTab() {
                 </div>
               );
             })}
+            {pickedCurrencies.length > 1 && (
+              <Alert variant="warning" message="Bahan yang dipilih memakai mata uang berbeda. Satu PO harus satu mata uang." />
+            )}
             {offers.length > 0 && (
               <div className="text-right text-xs text-ink-muted">
                 Mata uang: <span className="font-mono">{poCurrency}</span> · Perkiraan total:{' '}

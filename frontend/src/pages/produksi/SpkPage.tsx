@@ -209,10 +209,10 @@ function SubmitSpkForm({ initialOrderId, onDone }: { initialOrderId: string; onD
     );
     // Jumlah per ukuran: wajib, bilangan bulat, > 0, dan tidak melebihi sisa order ukuran itu (KONTRAK 14.5)
     const sizeRule = [required(), positiveNumber(), integerNumber(MSG_POSITIVE_NUMBER)];
-    if (sizes.length === 0) e.sizes = MSG_REQUIRED;
     if (!e.target_date && deadline && targetDate > deadline) {
       e.target_date = `Target selesai tidak boleh melewati deadline order (${formatDate(deadline)}).`;
     }
+    if (sizes.length === 0) e.sizes = MSG_REQUIRED;
     else {
       const bad = sizes.map((s) => validateForm({ qty: s.qty }, { qty: sizeRule }).qty).find(Boolean);
       const over = sizes.find((s) => toNumber(s.qty) > s.remaining);
