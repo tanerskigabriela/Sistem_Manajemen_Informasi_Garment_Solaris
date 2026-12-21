@@ -70,6 +70,28 @@ const rawMaterialsConfig: CrudConfig = {
   allowDelete: true,
 };
 
+// Revisi C1: harga penawaran supplier = sumber harga satuan PO (C2)
+// dan minimum pesan untuk saran jumlah PO (C4).
+const supplierMaterialsConfig: CrudConfig = {
+  path: 'supplier-materials',
+  title: 'Harga Penawaran Supplier',
+  pk: ['supplier_id', 'material_id'],
+  columns: [
+    { name: 'supplier_id', label: 'Supplier', type: 'uuid', required: true, options: 'suppliers', readOnlyOnEdit: true, displayField: 'supplier_name' },
+    { name: 'material_id', label: 'Bahan Baku', type: 'uuid', required: true, options: 'raw-materials', readOnlyOnEdit: true, displayField: 'material_label' },
+    { name: 'origin_country', label: 'Negara Asal', type: 'string', required: true, max: 2, options: 'countries', displayField: 'country_label' },
+    { name: 'offer_price', label: 'Harga Penawaran', type: 'decimal', required: true, min: 0.01 },
+    { name: 'currency', label: 'Mata Uang', type: 'string', required: true, enum: ['IDR', 'USD', 'CNY', 'EUR', 'JPY', 'KRW', 'SGD'] },
+    { name: 'lead_time_days', label: 'Lead Time (Hari)', type: 'int', required: true, min: 0 },
+    { name: 'minimum_order', label: 'Minimum Pesan', type: 'decimal', required: true, min: 0 },
+    { name: 'is_main_supplier', label: 'Supplier Utama', type: 'bit' },
+  ],
+  filters: ['supplier_id', 'material_id'],
+  allowCreate: true,
+  allowUpdate: true,
+  allowDelete: true,
+};
+
 const materialCategoriesConfig: CrudConfig = {
   path: 'material-categories',
   title: 'Kategori Bahan',
@@ -209,12 +231,13 @@ export default function MasterProduksiPage() {
   return (
     <SmbdTabsPage
       title="Master Produksi"
-      description="Kelola lini produksi, standar QC, jenis cacat, bahan baku, kategori bahan, dan Bill of Materials (BOM)."
+      description="Kelola lini produksi, standar QC, jenis cacat, bahan baku, harga penawaran supplier, kategori bahan, dan Bill of Materials (BOM)."
       tabs={[
         { id: 'lines', label: 'Lini Produksi', content: <SmbdCrudTab config={productionLinesConfig} /> },
         { id: 'qc', label: 'Standar QC', content: <SmbdCrudTab config={qcStandardsConfig} /> },
         { id: 'defects', label: 'Jenis Cacat', content: <SmbdCrudTab config={defectTypesConfig} /> },
         { id: 'materials', label: 'Bahan Baku', content: <SmbdCrudTab config={rawMaterialsConfig} /> },
+        { id: 'supplier-prices', label: 'Harga Supplier', content: <SmbdCrudTab config={supplierMaterialsConfig} /> },
         { id: 'categories', label: 'Kategori Bahan', content: <SmbdCrudTab config={materialCategoriesConfig} /> },
         {
           id: 'bom',

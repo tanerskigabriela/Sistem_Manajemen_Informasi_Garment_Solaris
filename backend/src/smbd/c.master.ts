@@ -113,6 +113,45 @@ router.use(
   }),
 );
 
+// 4b. Harga Penawaran Supplier (revisi C1): sumber harga satuan PO (C2)
+//     dan minimum pesan untuk saran jumlah PO (C4).
+router.use(
+  createCrudRouter({
+    path: 'supplier-materials',
+    table: 'garment.supplier_materials',
+    resourceType: 'garment.supplier_materials',
+    pk: ['supplier_id', 'material_id'],
+    columns: [
+      { name: 'supplier_id', label: 'Supplier', type: 'uuid', required: true, options: 'suppliers', readOnlyOnEdit: true },
+      { name: 'material_id', label: 'Bahan Baku', type: 'uuid', required: true, options: 'raw-materials', readOnlyOnEdit: true },
+      { name: 'origin_country', label: 'Negara Asal', type: 'string', required: true, max: 2, options: 'countries' },
+      { name: 'offer_price', label: 'Harga Penawaran', type: 'decimal', required: true, min: 0.01 },
+      { name: 'currency', label: 'Mata Uang', type: 'string', required: true, enum: ['IDR', 'USD', 'CNY', 'EUR', 'JPY', 'KRW', 'SGD'] },
+      { name: 'lead_time_days', label: 'Lead Time (Hari)', type: 'int', required: true, min: 0 },
+      { name: 'minimum_order', label: 'Minimum Pesan', type: 'decimal', required: true, min: 0 },
+      { name: 'is_main_supplier', label: 'Supplier Utama', type: 'bit' },
+    ],
+    listSql: `
+      SELECT sm.*,
+             s.supplier_name,
+             CONCAT(rm.material_code, N' — ', rm.material_name, N' (', rm.unit, N')') AS material_label,
+             rm.material_code,
+             rm.unit,
+             CONCAT(sm.origin_country, N' — ', c.country_name) AS country_label
+      FROM garment.supplier_materials sm
+      JOIN garment.suppliers s      ON s.id = sm.supplier_id
+      JOIN garment.raw_materials rm ON rm.id = sm.material_id
+      JOIN garment.countries c      ON c.country_code = sm.origin_country
+    `,
+    searchColumns: ['supplier_name', 'material_label', 'country_label'],
+    filters: ['supplier_id', 'material_id'],
+    orderBy: 'supplier_name ASC, material_code ASC',
+    allowCreate: true,
+    allowUpdate: true,
+    allowDelete: true,
+  }),
+);
+
 // 5. Kategori Bahan (tidak boleh hapus)
 router.use(
   createCrudRouter({

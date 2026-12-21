@@ -35,6 +35,19 @@ export interface Supplier {
 
 export type SupplierInput = Omit<Supplier, 'id' | 'is_active' | 'rating'>;
 
+export interface MaterialRequirement {
+  material_id: string;
+  material_code: string;
+  material_name: string;
+  unit: string;
+  qty_per_pcs: number;
+  waste_tolerance_pct: number;
+  order_qty: number;
+  required_qty: number;
+  recorded_qty: number;
+  shortage_qty: number;
+}
+
 export interface SupplierMaterial {
   order_code: string;
   item_code: string;
@@ -256,6 +269,9 @@ export const produksiApi = {
     get<StyleHeader & { materials: OrderMaterial[] }>(`/order-details/${orderDetailId}/materials`),
   addMaterial: (orderDetailId: string, body: MaterialInput) =>
     send<{ id: string; readiness: string }>('post', `/order-details/${orderDetailId}/materials`, body),
+  // Revisi C3: kebutuhan bahan dari BOM (garment.fn_material_requirement)
+  materialRequirement: (orderDetailId: string) =>
+    get<{ items: MaterialRequirement[] }>(`/order-details/${orderDetailId}/material-requirement`),
   updateMaterial: (id: string, body: Partial<MaterialInput>) =>
     send<{ id: string; readiness: string }>('patch', `/materials/${id}`, body),
 

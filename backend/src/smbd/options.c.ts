@@ -125,6 +125,17 @@ export const optionsC: Record<string, OptionLoader> = {
       ORDER BY o.order_date DESC, o.order_code DESC;
     `),
 
+  // Revisi C4: order yang masih butuh bahan (sumber saran jumlah PO)
+  'orders-for-po': () =>
+    queryOptions(`
+      SELECT CAST(o.id AS VARCHAR(36)) AS value,
+             CONCAT(o.order_code, N' — ', b.buyer_name, N' [', o.status, N']') AS label
+      FROM garment.orders o
+      JOIN garment.buyers b ON b.id = o.buyer_id
+      WHERE o.status IN ('DISETUJUI', 'DALAM_PRODUKSI')
+      ORDER BY o.order_date DESC, o.order_code DESC;
+    `),
+
   countries: () =>
     queryOptions(`
       SELECT country_code AS value,
