@@ -44,4 +44,16 @@ export const B_ERRORS: Record<string, SmbdErrorDef> = {
     status: 409,
     message: 'Jumlah melebihi sisa tagihan.',
   },
+  'ERR-KEU-11': {
+    status: 409,
+    message: 'Order ini sudah punya invoice DP yang belum dibatalkan.',
+  },
+  'ERR-KEU-12': {
+    status: 409,
+    message: 'Tidak ada sisa nilai order yang bisa ditagih.',
+  },
+  'ERR-KEU-13': {
+    status: 422,
+    message: 'Kurs mata uang pada tanggal pembayaran belum tersedia.',
+  },
 };

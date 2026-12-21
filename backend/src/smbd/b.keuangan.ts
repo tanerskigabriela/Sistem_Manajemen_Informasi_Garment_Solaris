@@ -107,6 +107,94 @@ router.get('/invoices', async (req: Request, res: Response, next: NextFunction) 
   }
 });
 
+const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
+
+const issueInvoiceSchema = z.object({
+  // Untuk DENDA, order diambil dari data pembatalan sehingga order_id boleh kosong.
+  order_id: z.preprocess((v) => (v === '' ? null : v), z.string().uuid('Order wajib dipilih.').nullable().optional()),
+  invoice_type: z.enum(['DP', 'PELUNASAN', 'DENDA']),
+  // Subtotal, diskon, PPN, dan kurs DP/PELUNASAN dihitung database (fn_invoice_preview),
+  // DENDA dari order_cancellations.penalty_amount. Tidak ada nilai uang yang diketik bebas.
+  due_date: z.preprocess((v) => (v === '' ? null : v), z.string().regex(isoDateRe).nullable().optional()),
+  shipment_id: z.preprocess((v) => (v === '' ? null : v), z.string().uuid().nullable().optional()),
+  cancellation_id: z.preprocess((v) => (v === '' ? null : v), z.string().uuid().nullable().optional()),
+}).superRefine((v, ctx) => {
+  if (v.invoice_type === 'DENDA') {
+    if (!v.cancellation_id) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cancellation_id'], message: 'Pembatalan wajib dipilih untuk invoice denda.' });
+    }
+  } else if (!v.order_id) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['order_id'], message: 'Order wajib dipilih.' });
+  }
+  if (v.invoice_type === 'DP' && v.shipment_id) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['shipment_id'], message: 'Invoice DP tidak memakai surat jalan.' });
+  }
+});
+
+const previewInvoiceSchema = z.object({
+  order_id: z.string().uuid('Order wajib dipilih.'),
+  invoice_type: z.enum(['DP', 'PELUNASAN']),
+  shipment_id: z.preprocess((v) => (v === '' ? null : v), z.string().uuid().nullable().optional()),
+});
+
+/**
+ * Rincian nilai invoice sebelum diterbitkan (B1–B4). Angka berasal dari
+ * garment.fn_invoice_preview, fungsi yang sama yang dipakai sp_issue_invoice.
+ */
+router.get('/invoices/preview', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const parsed = previewInvoiceSchema.safeParse(req.query ?? {});
+    if (!parsed.success) {
+      const errors: FieldError[] = parsed.error.issues.map((i) => ({
+        field: i.path.join('.') || 'query',
+        message: i.message,
+      }));
+      throw smbdError(SMBD_ERROR.VALIDATION, undefined, errors);
+    }
+    const d = parsed.data;
+    const pool = await getPool('smbd');
+    const result = await pool
+      .request()
+      .input('order_id', sql.UniqueIdentifier, d.order_id)
+      .input('invoice_type', sql.VarChar(9), d.invoice_type)
+      .input('shipment_id', sql.UniqueIdentifier, d.shipment_id ?? null)
+      .query(`
+        SELECT currency, dp_pct, vat_treatment, gross_amount, discount_amount,
+               billed_subtotal, billed_discount, dp_count, ship_gross, ship_discount,
+               remaining_subtotal, remaining_discount, subtotal, discount,
+               vat_pct, vat_amount, exchange_rate, rate_source,
+               CAST(subtotal - discount + vat_amount AS DECIMAL(16,2)) AS total
+        FROM garment.fn_invoice_preview(@order_id, @invoice_type, @shipment_id, CAST(SYSDATETIME() AS DATE));
+      `);
+    const row = result.recordset[0];
+    if (!row) throw smbdError(SMBD_ERROR.NOT_FOUND, 'Order tidak ditemukan.');
+    const toNum = (v: unknown) => Number(v ?? 0);
+    sendSuccess(res, {
+      currency: String(row.currency).trim(),
+      dp_pct: toNum(row.dp_pct),
+      vat_treatment: row.vat_treatment,
+      gross_amount: toNum(row.gross_amount),
+      discount_amount: toNum(row.discount_amount),
+      billed_subtotal: toNum(row.billed_subtotal),
+      billed_discount: toNum(row.billed_discount),
+      dp_count: toNum(row.dp_count),
+      ship_gross: toNum(row.ship_gross),
+      ship_discount: toNum(row.ship_discount),
+      remaining_subtotal: toNum(row.remaining_subtotal),
+      remaining_discount: toNum(row.remaining_discount),
+      subtotal: toNum(row.subtotal),
+      discount: toNum(row.discount),
+      vat_pct: toNum(row.vat_pct),
+      vat_amount: toNum(row.vat_amount),
+      total: toNum(row.total),
+      exchange_rate: toNum(row.exchange_rate),
+      rate_source: row.rate_source,
+    });
+  } catch (err) {
+    next(mapSmbdSqlError(err) ?? err);
+  }
+});
+
 router.get('/invoices/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = requireUuidParam(req.params.id, 'Invoice tidak ditemukan.');
@@ -152,26 +240,6 @@ router.get('/invoices/:id', async (req: Request, res: Response, next: NextFuncti
   }
 });
 
-const issueInvoiceSchema = z.object({
-  // Untuk DENDA, order diambil dari data pembatalan sehingga order_id boleh kosong.
-  order_id: z.preprocess((v) => (v === '' ? null : v), z.string().uuid('Order wajib dipilih.').nullable().optional()),
-  invoice_type: z.enum(['DP', 'PELUNASAN', 'DENDA']),
-  subtotal: z.preprocess((v) => (v === '' || v === null || v === undefined ? null : Number(v)), z.number().nullable().optional()),
-  discount: z.preprocess((v) => (v === '' || v === null || v === undefined ? 0 : Number(v)), z.number().min(0).default(0)),
-  vat_amount: z.preprocess((v) => (v === '' || v === null || v === undefined ? null : Number(v)), z.number().nullable().optional()),
-  due_date: z.preprocess((v) => (v === '' ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional()),
-  shipment_id: z.preprocess((v) => (v === '' ? null : v), z.string().uuid().nullable().optional()),
-  cancellation_id: z.preprocess((v) => (v === '' ? null : v), z.string().uuid().nullable().optional()),
-}).superRefine((v, ctx) => {
-  if (v.invoice_type === 'DENDA') {
-    if (!v.cancellation_id) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['cancellation_id'], message: 'Pembatalan wajib dipilih untuk invoice denda.' });
-    }
-  } else if (!v.order_id) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['order_id'], message: 'Order wajib dipilih.' });
-  }
-});
-
 router.post('/invoices', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const parsed = issueInvoiceSchema.safeParse(req.body ?? {});
@@ -208,9 +276,9 @@ router.post('/invoices', async (req: Request, res: Response, next: NextFunction)
       const spRes = await new sql.Request(tx)
         .input('order_id', sql.UniqueIdentifier, orderId)
         .input('invoice_type', sql.VarChar(9), d.invoice_type)
-        .input('subtotal', sql.Decimal(16, 2), d.subtotal ?? null)
-        .input('discount', sql.Decimal(16, 2), d.discount ?? 0)
-        .input('vat_amount', sql.Decimal(16, 2), d.vat_amount ?? null)
+        .input('subtotal', sql.Decimal(16, 2), null)
+        .input('discount', sql.Decimal(16, 2), 0)
+        .input('vat_amount', sql.Decimal(16, 2), null)
         .input('due_date', sql.Date, d.due_date ?? null)
         .input('shipment_id', sql.UniqueIdentifier, d.shipment_id ?? null)
         .input('cancellation_id', sql.UniqueIdentifier, d.cancellation_id ?? null)
@@ -232,10 +300,14 @@ router.post('/invoices', async (req: Request, res: Response, next: NextFunction)
             throw keuError('ERR-KEU-03');
           case 'INVALID_SHIPMENT':
             throw keuError('ERR-KEU-04');
+          case 'DP_EXISTS':
+            throw keuError('ERR-KEU-11');
+          case 'NOTHING_TO_BILL':
+            throw keuError('ERR-KEU-12');
           case 'INVALID_AMOUNT':
             throw keuError(
               'ERR-KEU-05',
-              'Nilai invoice tidak valid: subtotal harus lebih dari 0 dan diskon tidak melebihi subtotal.',
+              'Nilai invoice tidak valid: nilai order atau denda harus lebih dari 0.',
             );
           default:
             throw smbdError(SMBD_ERROR.RULE_REJECTED, `Gagal menerbitkan invoice (${result}).`);
@@ -251,7 +323,7 @@ router.post('/invoices', async (req: Request, res: Response, next: NextFunction)
         action_type: ACTION_TYPE.TAMBAH,
         resource_type: 'garment.sales_invoices',
         resource_id: invoiceId,
-        new_values: { invoice_no: invoiceNo, order_id: orderId, invoice_type: d.invoice_type, subtotal: d.subtotal },
+        new_values: { invoice_no: invoiceNo, order_id: orderId, invoice_type: d.invoice_type, shipment_id: d.shipment_id ?? null },
         device,
         ip_address,
       });
@@ -367,10 +439,94 @@ const recordPaymentSchema = z.object({
   amount: z.coerce.number().positive('Jumlah pembayaran harus lebih dari 0.'),
   payment_method: z.enum(PAYMENT_METHOD),
   reference_no: z.string().trim().min(1, 'Nomor referensi wajib diisi.').max(30),
-  paid_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal bayar berformat YYYY-MM-DD.'),
-  currency: z.preprocess((v) => (v === '' ? null : v), z.string().length(3).nullable().optional()),
-  exchange_rate: z.coerce.number().positive().optional().default(1),
+  paid_date: z.string().regex(isoDateRe, 'Tanggal bayar berformat YYYY-MM-DD.'),
+  // Mata uang mengikuti tagihan dan kurs diambil dari exchange_rates (B4), tidak diketik.
   status: z.enum(['BERHASIL', 'GAGAL', 'PENDING']).optional().default('BERHASIL'),
+});
+
+type PaymentTargetType = 'INVOICE' | 'BILL' | 'REFUND';
+
+interface PaymentTargetInfo {
+  currency: string;
+  target_total: number;
+  paid: number;
+  outstanding: number;
+  exchange_rate: number | null;
+}
+
+/**
+ * Sisa tagihan dan kurs untuk satu tujuan pembayaran (B4).
+ * Rumus sisa sama dengan sp_record_payment: total - SUM(pembayaran BERHASIL + PENDING).
+ * Kurs = garment.fn_exchange_rate(mata uang tagihan, tanggal bayar); NULL bila belum ada.
+ */
+async function loadPaymentTarget(
+  request: sql.Request,
+  targetType: PaymentTargetType,
+  targetId: string,
+  paidDate: string,
+): Promise<PaymentTargetInfo | null> {
+  const targetSql =
+    targetType === 'INVOICE'
+      ? `SELECT i.currency, CAST(i.subtotal - i.discount + i.vat_amount AS DECIMAL(16,2)) AS target_total,
+                (SELECT ISNULL(SUM(p.amount), 0) FROM garment.payments p
+                 WHERE p.invoice_id = i.id AND p.status IN ('BERHASIL', 'PENDING')) AS paid
+         FROM garment.sales_invoices i WHERE i.id = @target_id`
+      : targetType === 'BILL'
+        ? `SELECT sb.currency, sb.total AS target_total,
+                  (SELECT ISNULL(SUM(p.amount), 0) FROM garment.payments p
+                   WHERE p.bill_id = sb.id AND p.status IN ('BERHASIL', 'PENDING')) AS paid
+           FROM garment.supplier_bills sb WHERE sb.id = @target_id`
+        : `SELECT o.currency, c.refund_amount AS target_total,
+                  (SELECT ISNULL(SUM(p.amount), 0) FROM garment.payments p
+                   WHERE p.cancellation_id = c.id AND p.status IN ('BERHASIL', 'PENDING')) AS paid
+           FROM garment.order_cancellations c
+           JOIN garment.orders o ON o.id = c.order_id
+           WHERE c.id = @target_id`;
+  const result = await request
+    .input('target_id', sql.UniqueIdentifier, targetId)
+    .input('paid_date', sql.Date, paidDate)
+    .query(`
+      SELECT t.currency, t.target_total, t.paid,
+             garment.fn_exchange_rate(t.currency, @paid_date) AS exchange_rate
+      FROM (${targetSql}) t;
+    `);
+  const row = result.recordset[0];
+  if (!row) return null;
+  const total = Number(row.target_total ?? 0);
+  const paid = Number(row.paid ?? 0);
+  return {
+    currency: String(row.currency).trim(),
+    target_total: total,
+    paid,
+    outstanding: Math.round((total - paid) * 100) / 100,
+    exchange_rate: row.exchange_rate === null || row.exchange_rate === undefined ? null : Number(row.exchange_rate),
+  };
+}
+
+const previewPaymentSchema = z.object({
+  target_type: z.enum(['INVOICE', 'BILL', 'REFUND']),
+  target_id: z.string().uuid('Tujuan pembayaran wajib dipilih.'),
+  paid_date: z.string().regex(isoDateRe, 'Tanggal bayar berformat YYYY-MM-DD.'),
+});
+
+router.get('/payments/preview', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const parsed = previewPaymentSchema.safeParse(req.query ?? {});
+    if (!parsed.success) {
+      const errors: FieldError[] = parsed.error.issues.map((i) => ({
+        field: i.path.join('.') || 'query',
+        message: i.message,
+      }));
+      throw smbdError(SMBD_ERROR.VALIDATION, undefined, errors);
+    }
+    const d = parsed.data;
+    const pool = await getPool('smbd');
+    const info = await loadPaymentTarget(pool.request(), d.target_type, d.target_id, d.paid_date);
+    if (!info) throw smbdError(SMBD_ERROR.NOT_FOUND, 'Tagihan tidak ditemukan.');
+    sendSuccess(res, info);
+  } catch (err) {
+    next(mapSmbdSqlError(err) ?? err);
+  }
 });
 
 router.post('/payments', async (req: Request, res: Response, next: NextFunction) => {
@@ -389,6 +545,17 @@ router.post('/payments', async (req: Request, res: Response, next: NextFunction)
 
     const created = await withTransaction(async (tx) => {
       const actor = await getSmbdActor(tx, res);
+
+      // Kurs dan mata uang mengikuti tagihan; kurs wajib ada di exchange_rates (B4).
+      const target = await loadPaymentTarget(new sql.Request(tx), d.target_type, d.target_id, d.paid_date);
+      if (!target) throw smbdError(SMBD_ERROR.NOT_FOUND, 'Tagihan tidak ditemukan.');
+      if (target.exchange_rate === null) {
+        throw keuError(
+          'ERR-KEU-13',
+          `Kurs ${target.currency} pada ${d.paid_date} belum ada. Isi dulu di tab Kurs.`,
+        );
+      }
+
       const spRes = await new sql.Request(tx)
         .input('bank_account_id', sql.UniqueIdentifier, d.bank_account_id)
         .input('amount', sql.Decimal(16, 2), d.amount)
@@ -398,8 +565,8 @@ router.post('/payments', async (req: Request, res: Response, next: NextFunction)
         .input('invoice_id', sql.UniqueIdentifier, d.target_type === 'INVOICE' ? d.target_id : null)
         .input('bill_id', sql.UniqueIdentifier, d.target_type === 'BILL' ? d.target_id : null)
         .input('cancellation_id', sql.UniqueIdentifier, d.target_type === 'REFUND' ? d.target_id : null)
-        .input('currency', sql.Char(3), d.currency ?? null)
-        .input('exchange_rate', sql.Decimal(12, 4), d.exchange_rate ?? 1)
+        .input('currency', sql.Char(3), target.currency)
+        .input('exchange_rate', sql.Decimal(12, 4), target.exchange_rate)
         .input('status', sql.VarChar(8), d.status ?? 'BERHASIL')
         .output('payment_id', sql.UniqueIdentifier)
         .output('result', sql.VarChar(20))
@@ -443,6 +610,8 @@ router.post('/payments', async (req: Request, res: Response, next: NextFunction)
           amount: d.amount,
           payment_method: d.payment_method,
           reference_no: d.reference_no,
+          currency: target.currency,
+          exchange_rate: target.exchange_rate,
         },
         device,
         ip_address,
@@ -484,6 +653,29 @@ router.use(
     orderBy: 'bill_date DESC',
     allowCreate: true,
     allowUpdate: false,
+    allowDelete: false,
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// 3b. Kurs (exchange_rates — tambah dan ubah, tanpa hapus) — B4
+// ---------------------------------------------------------------------------
+router.use(
+  createCrudRouter({
+    path: 'exchange-rates',
+    table: 'garment.exchange_rates',
+    resourceType: 'garment.exchange_rates',
+    pk: ['currency', 'rate_date'],
+    columns: [
+      { name: 'currency', label: 'Mata Uang', type: 'string', required: true, max: 3, readOnlyOnEdit: true },
+      { name: 'rate_date', label: 'Tanggal Kurs', type: 'date', required: true, readOnlyOnEdit: true },
+      { name: 'rate', label: 'Kurs ke Rupiah', type: 'decimal', required: true, min: 0.0001 },
+      { name: 'source', label: 'Sumber Kurs', type: 'string', required: true, max: 60 },
+    ],
+    searchColumns: ['currency', 'source'],
+    orderBy: 'rate_date DESC, currency',
+    allowCreate: true,
+    allowUpdate: true,
     allowDelete: false,
   }),
 );

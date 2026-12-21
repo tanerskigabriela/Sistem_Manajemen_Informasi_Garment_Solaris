@@ -63,6 +63,95 @@ interface InvoiceDetail extends InvoiceRow {
   }>;
 }
 
+interface InvoicePreview {
+  currency: string;
+  dp_pct: number;
+  vat_treatment: string;
+  gross_amount: number;
+  discount_amount: number;
+  billed_subtotal: number;
+  billed_discount: number;
+  dp_count: number;
+  ship_gross: number;
+  ship_discount: number;
+  remaining_subtotal: number;
+  remaining_discount: number;
+  subtotal: number;
+  discount: number;
+  vat_pct: number;
+  vat_amount: number;
+  total: number;
+  exchange_rate: number;
+  rate_source: 'IDR' | 'EXCHANGE_RATES' | 'KURS_ORDER';
+}
+
+const RATE_SOURCE_LABEL: Record<InvoicePreview['rate_source'], string> = {
+  IDR: 'mata uang rupiah (kurs 1)',
+  EXCHANGE_RATES: 'tabel kurs (tab Kurs) hari ini',
+  KURS_ORDER: 'kurs kontrak order (kurs hari ini belum diisi)',
+};
+
+/** Baris rincian: keterangan asal angka di kiri, nilai di kanan. */
+function BreakdownRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={`flex justify-between gap-4 ${strong ? 'border-t border-line pt-1.5 font-bold text-ink' : ''}`}>
+      <span>{label}</span>
+      <span className="whitespace-nowrap text-right">{value}</span>
+    </div>
+  );
+}
+
+function InvoicePreviewPanel({ type, withShipment, p }: { type: string; withShipment: boolean; p: InvoicePreview }) {
+  const cur = p.currency;
+  const m = (n: number) => `${cur} ${fmtNum(n)}`;
+  const dpFactor = p.dp_count > 0 ? `× (100% − ${fmtNum(p.dp_pct)}% DP)` : '(belum ada DP)';
+  return (
+    <div className="space-y-1 border border-line bg-strip px-3 py-2.5 text-[13px] text-ink-muted">
+      <div className="mb-1 font-bold text-ink">Rincian perhitungan</div>
+      <BreakdownRow label="Nilai bruto order = Σ (qty − qty batal) × harga satuan" value={m(p.gross_amount)} />
+      <BreakdownRow label="Diskon order = Σ (qty − qty batal) × harga satuan × diskon %" value={m(p.discount_amount)} />
+      {type === 'DP' && (
+        <>
+          <BreakdownRow label={`Subtotal = nilai bruto × DP minimum level ${fmtNum(p.dp_pct)}%`} value={m(p.subtotal)} />
+          <BreakdownRow label={`Diskon = diskon order × ${fmtNum(p.dp_pct)}%`} value={m(p.discount)} />
+        </>
+      )}
+      {type === 'PELUNASAN' && !withShipment && (
+        <>
+          <BreakdownRow label="Sudah ditagih (invoice DP/PELUNASAN tidak batal): subtotal" value={m(p.billed_subtotal)} />
+          <BreakdownRow label="Sudah ditagih: diskon" value={m(p.billed_discount)} />
+          <BreakdownRow label="Subtotal = nilai bruto − subtotal sudah ditagih" value={m(p.subtotal)} />
+          <BreakdownRow label="Diskon = diskon order − diskon sudah ditagih" value={m(p.discount)} />
+        </>
+      )}
+      {type === 'PELUNASAN' && withShipment && (
+        <>
+          <BreakdownRow label="Nilai kiriman = Σ qty dikirim × harga satuan" value={m(p.ship_gross)} />
+          <BreakdownRow label="Diskon kiriman = Σ qty dikirim × harga satuan × diskon %" value={m(p.ship_discount)} />
+          <BreakdownRow label="Sisa yang belum ditagih (batas atas)" value={m(p.remaining_subtotal)} />
+          <BreakdownRow label={`Subtotal = nilai kiriman ${dpFactor}`} value={m(p.subtotal)} />
+          <BreakdownRow label={`Diskon = diskon kiriman ${dpFactor}`} value={m(p.discount)} />
+        </>
+      )}
+      <BreakdownRow
+        label={
+          p.vat_treatment === 'PPN'
+            ? `PPN = (subtotal − diskon) × ${fmtNum(p.vat_pct)}% (tarif PPN berlaku di Jenis Pajak)`
+            : 'PPN = 0 (level order PPN 0%)'
+        }
+        value={m(p.vat_amount)}
+      />
+      <BreakdownRow label="Total = subtotal − diskon + PPN" value={m(p.total)} strong />
+      <BreakdownRow label={`Kurs ke rupiah (dari ${RATE_SOURCE_LABEL[p.rate_source]})`} value={fmtNum(p.exchange_rate)} />
+      {p.vat_amount > 0 && (
+        <div className="pt-1 text-xs">
+          Saat diterbitkan, PPN Keluaran dicatat otomatis di tab Pajak dengan DPP = (subtotal − diskon) × kurs.
+        </div>
+      )}
+    </div>
+  );
+}
+
 function InvoicesTab() {
   const [rows, setRows] = useState<InvoiceRow[]>([]);
   const [meta, setMeta] = useState<PaginationMeta>({ current_page: 1, per_page: 20, total: 0, last_page: 1 });
@@ -79,9 +168,9 @@ function InvoicesTab() {
   const [orderId, setOrderId] = useState('');
   const [cancellationId, setCancellationId] = useState('');
   const [shipmentId, setShipmentId] = useState('');
-  const [subtotal, setSubtotal] = useState('');
-  const [discount, setDiscount] = useState('0');
-  const [vatAmount, setVatAmount] = useState('');
+  const [preview, setPreview] = useState<InvoicePreview | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [dueDate, setDueDate] = useState('');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -112,6 +201,32 @@ function InvoicesTab() {
     return () => window.clearTimeout(t);
   }, [load]);
 
+  // Rincian nilai DP/PELUNASAN dihitung ulang setiap order, jenis, atau surat jalan berubah.
+  useEffect(() => {
+    setPreview(null);
+    setPreviewError(null);
+    if (!modalOpen || invoiceType === 'DENDA' || !orderId) return;
+    let active = true;
+    setPreviewLoading(true);
+    smbdGet<InvoicePreview>('/invoices/preview', {
+      order_id: orderId,
+      invoice_type: invoiceType,
+      shipment_id: invoiceType === 'PELUNASAN' && shipmentId ? shipmentId : undefined,
+    })
+      .then((res) => {
+        if (active) setPreview(res.data);
+      })
+      .catch((err) => {
+        if (active) setPreviewError(parseApiError(err).message);
+      })
+      .finally(() => {
+        if (active) setPreviewLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [modalOpen, invoiceType, orderId, shipmentId]);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -122,18 +237,12 @@ function InvoicesTab() {
         // DENDA: order diambil backend dari pembatalan yang dipilih.
         order_id: invoiceType === 'DENDA' ? null : orderId,
         invoice_type: invoiceType,
-        subtotal: subtotal === '' ? null : Number(subtotal),
-        discount: discount === '' ? 0 : Number(discount),
-        vat_amount: vatAmount === '' ? null : Number(vatAmount),
         due_date: dueDate || null,
-        shipment_id: invoiceType === 'DENDA' ? null : shipmentId || null,
+        shipment_id: invoiceType === 'PELUNASAN' ? shipmentId || null : null,
         cancellation_id: invoiceType === 'DENDA' ? cancellationId || null : null,
       });
       setModalOpen(false);
       setSuccessMsg(res.message ?? `Invoice ${res.data.invoice_no} berhasil diterbitkan.`);
-      setSubtotal('');
-      setDiscount('0');
-      setVatAmount('');
       setDueDate('');
       setShipmentId('');
       setCancellationId('');
@@ -345,7 +454,7 @@ function InvoicesTab() {
                 options={cancelOptions}
               />
             )}
-            {invoiceType !== 'DENDA' && (
+            {invoiceType === 'PELUNASAN' && (
               <Select
                 label="Surat Jalan (opsional)"
                 value={shipmentId}
@@ -355,40 +464,38 @@ function InvoicesTab() {
               />
             )}
             <Input
-              label={invoiceType === 'DENDA' ? 'Subtotal (kosong = otomatis denda)' : 'Subtotal'}
-              type="number"
-              step="any"
-              required={invoiceType !== 'DENDA'}
-              value={subtotal}
-              onChange={(e) => setSubtotal(e.target.value)}
-            />
-            <Input
-              label="Diskon"
-              type="number"
-              min={0}
-              step="any"
-              value={discount}
-              onChange={(e) => setDiscount(e.target.value)}
-            />
-            <Input
-              label="PPN (kosong = otomatis dari tax_types)"
-              type="number"
-              min={0}
-              step="any"
-              value={vatAmount}
-              onChange={(e) => setVatAmount(e.target.value)}
-            />
-            <Input
               label="Jatuh Tempo (kosong = otomatis termin buyer)"
               type="date"
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
             />
           </div>
+          {invoiceType === 'DENDA' && (
+            <div className="border border-line bg-strip px-3 py-2.5 text-[13px] text-ink-muted">
+              Subtotal invoice denda diambil dari nilai denda pada pembatalan yang dipilih
+              (order_cancellations.penalty_amount), tanpa diskon dan tanpa PPN.
+            </div>
+          )}
+          {invoiceType !== 'DENDA' && !orderId && (
+            <div className="text-[13px] text-ink-muted">Pilih order untuk melihat rincian nilai invoice.</div>
+          )}
+          {previewLoading && <div className="text-[13px] text-ink-muted">Menghitung nilai invoice...</div>}
+          {previewError && <Alert variant="danger" message={previewError} />}
+          {preview && invoiceType !== 'DENDA' && (
+            <InvoicePreviewPanel type={invoiceType} withShipment={invoiceType === 'PELUNASAN' && !!shipmentId} p={preview} />
+          )}
         </form>
       </Modal>
     </Card>
   );
+}
+
+interface PaymentTargetInfo {
+  currency: string;
+  target_total: number;
+  paid: number;
+  outstanding: number;
+  exchange_rate: number | null;
 }
 
 interface PaymentRow {
@@ -424,6 +531,8 @@ function PaymentsTab() {
   const [referenceNo, setReferenceNo] = useState('');
   const [paidDate, setPaidDate] = useState(todayLocal());
   const [payStatus, setPayStatus] = useState('BERHASIL');
+  const [target, setTarget] = useState<PaymentTargetInfo | null>(null);
+  const [targetError, setTargetError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -458,6 +567,27 @@ function PaymentsTab() {
     const t = window.setTimeout(() => void load(), 200);
     return () => window.clearTimeout(t);
   }, [load]);
+
+  // Sisa tagihan dan kurs diambil dari server setiap tujuan atau tanggal bayar berubah;
+  // jumlah langsung diisi sisa tagihan (boleh diubah untuk pembayaran sebagian).
+  useEffect(() => {
+    setTarget(null);
+    setTargetError(null);
+    if (!modalOpen || !targetId || !paidDate) return;
+    let active = true;
+    smbdGet<PaymentTargetInfo>('/payments/preview', { target_type: targetType, target_id: targetId, paid_date: paidDate })
+      .then((res) => {
+        if (!active) return;
+        setTarget(res.data);
+        setAmount(String(res.data.outstanding));
+      })
+      .catch((err) => {
+        if (active) setTargetError(parseApiError(err).message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [modalOpen, targetType, targetId, paidDate]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -622,7 +752,16 @@ function PaymentsTab() {
               placeholder="-- Pilih Rekening --"
               options={bankOptions}
             />
-            <Input label="Jumlah" type="number" min={0.01} step="any" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Input
+              label={target ? `Jumlah (${target.currency}, maks. sisa ${fmtNum(target.outstanding)})` : 'Jumlah'}
+              type="number"
+              min={0.01}
+              max={target ? target.outstanding : undefined}
+              step="any"
+              required
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
             <Select
               label="Metode Pembayaran"
               required
@@ -644,6 +783,24 @@ function PaymentsTab() {
               ]}
             />
           </div>
+          {targetError && <Alert variant="danger" message={targetError} />}
+          {target && (
+            <div className="space-y-1 border border-line bg-strip px-3 py-2.5 text-[13px] text-ink-muted">
+              <div className="mb-1 font-bold text-ink">Asal angka</div>
+              <BreakdownRow label="Total tagihan" value={`${target.currency} ${fmtNum(target.target_total)}`} />
+              <BreakdownRow label="Sudah dibayar (BERHASIL + PENDING)" value={`${target.currency} ${fmtNum(target.paid)}`} />
+              <BreakdownRow label="Sisa = total − sudah dibayar (isian awal Jumlah)" value={`${target.currency} ${fmtNum(target.outstanding)}`} strong />
+              <BreakdownRow
+                label={`Kurs ${target.currency} ke rupiah pada ${paidDate} (tab Kurs)`}
+                value={target.exchange_rate === null ? 'belum ada' : fmtNum(target.exchange_rate)}
+              />
+              {target.exchange_rate === null && (
+                <div className="pt-1 text-xs text-danger">
+                  Kurs belum diisi untuk tanggal ini atau sebelumnya. Tambahkan dulu di tab Kurs.
+                </div>
+              )}
+            </div>
+          )}
         </form>
       </Modal>
     </Card>
@@ -664,6 +821,21 @@ const supplierBillsConfig: CrudConfig = {
   ],
   allowCreate: true,
   allowUpdate: false,
+  allowDelete: false,
+};
+
+const exchangeRatesConfig: CrudConfig = {
+  path: 'exchange-rates',
+  title: 'Kurs',
+  pk: ['currency', 'rate_date'],
+  columns: [
+    { name: 'currency', label: 'Mata Uang (USD, EUR, ...)', type: 'string', required: true, max: 3, readOnlyOnEdit: true },
+    { name: 'rate_date', label: 'Tanggal Kurs', type: 'date', required: true, readOnlyOnEdit: true },
+    { name: 'rate', label: 'Kurs ke Rupiah', type: 'decimal', required: true, min: 0.0001 },
+    { name: 'source', label: 'Sumber Kurs', type: 'string', required: true, max: 60 },
+  ],
+  allowCreate: true,
+  allowUpdate: true,
   allowDelete: false,
 };
 
@@ -808,12 +980,13 @@ export default function KeuanganPage() {
   return (
     <SmbdTabsPage
       title="Keuangan"
-      description="Kelola invoice penjualan, pencatatan pembayaran masuk/keluar, tagihan supplier, dan pajak."
+      description="Kelola invoice penjualan, pencatatan pembayaran masuk/keluar, tagihan supplier, pajak, dan kurs."
       tabs={[
         { id: 'invoices', label: 'Invoice Penjualan', content: <InvoicesTab /> },
         { id: 'payments', label: 'Pembayaran', content: <PaymentsTab /> },
         { id: 'supplier-bills', label: 'Tagihan Supplier', content: <SmbdCrudTab config={supplierBillsConfig} /> },
         { id: 'taxes', label: 'Pajak', content: <TaxesTab /> },
+        { id: 'exchange-rates', label: 'Kurs', content: <SmbdCrudTab config={exchangeRatesConfig} /> },
       ]}
     />
   );
