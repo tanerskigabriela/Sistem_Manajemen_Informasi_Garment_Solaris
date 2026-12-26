@@ -357,14 +357,18 @@ GO
 --   pph21_deduction     = gross x rate_pct dari pph21_rates sesuai ptkp_status (A6)
 --                         + 1 baris PPh21 di garment.taxes (reference_type='PAYROLL')
 --   other_deduction     = (base_salary / working_days_per_month) x hari ALPA (A7)
+--   @mark_paid = 1      = ubah DRAF->DIBAYAR dan otomatis posting jurnal via
+--                         garment.sp_post_journal (debit 5-2100 Beban Gaji,
+--                         kredit rekening Kas/Bank terkait, ref PAY-YYYY-MM) (A9)
 CREATE OR ALTER PROCEDURE garment.sp_process_payroll
     @period_year      SMALLINT,
     @period_month     TINYINT,
     @factory_id       UNIQUEIDENTIFIER,
     @bank_account_id  UNIQUEIDENTIFIER,
-    @mark_paid        BIT  = 0,
-    @paid_date        DATE = NULL,
-    @rows_created     INT  = NULL OUTPUT
+    @mark_paid        BIT              = 0,
+    @paid_date        DATE             = NULL,
+    @rows_created     INT              = NULL OUTPUT,
+    @created_by       UNIQUEIDENTIFIER = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -604,15 +608,78 @@ BEGIN
     END
 
     IF @mark_paid = 1
+    BEGIN
+        DECLARE @eff_paid_date DATE = ISNULL(@paid_date, CAST(SYSDATETIME() AS DATE));
+        DECLARE @newly_paid TABLE (net_pay DECIMAL(16,2) NOT NULL);
+
         UPDATE p
         SET    status    = 'DIBAYAR',
-               paid_date = ISNULL(@paid_date, CAST(SYSDATETIME() AS DATE))
+               paid_date = @eff_paid_date
+        OUTPUT (
+            inserted.base_salary
+            + inserted.position_allowance
+            + inserted.meal_allowance
+            + inserted.transport_allowance
+            + inserted.overtime_pay
+            - inserted.bpjs_deduction
+            - inserted.pph21_deduction
+            - inserted.other_deduction
+        ) INTO @newly_paid (net_pay)
         FROM   garment.payrolls p
         JOIN   garment.employees e ON e.id = p.employee_id
         WHERE  e.factory_id   = @factory_id
           AND  p.period_year  = @period_year
           AND  p.period_month = @period_month
           AND  p.status       = 'DRAF';
+
+        -- A9: Posting jurnal pembayaran gaji otomatis lewat sp_post_journal
+        DECLARE @total_net_pay DECIMAL(16,2) = ISNULL((SELECT SUM(net_pay) FROM @newly_paid), 0);
+        IF @total_net_pay > 0
+        BEGIN
+            DECLARE @bank_gl_code VARCHAR(10);
+            SELECT @bank_gl_code = b.account_code
+            FROM   garment.company_bank_accounts b
+            WHERE  b.id = @bank_account_id;
+
+            DECLARE @journal_actor UNIQUEIDENTIFIER = @created_by;
+            IF @journal_actor IS NULL
+                SELECT TOP (1) @journal_actor = e.id
+                FROM   garment.employees e
+                WHERE  e.factory_id = @factory_id AND e.is_active = 1
+                ORDER BY e.join_date ASC;
+
+            IF @bank_gl_code IS NOT NULL AND @journal_actor IS NOT NULL
+            BEGIN
+                DECLARE @pay_ref_no VARCHAR(30) = CONCAT(
+                    'PAY-',
+                    CAST(@period_year AS VARCHAR(4)),
+                    '-',
+                    RIGHT('0' + CAST(@period_month AS VARCHAR(2)), 2)
+                );
+                DECLARE @pay_desc NVARCHAR(200) = CONCAT(
+                    N'Pembayaran gaji periode ',
+                    @pay_ref_no
+                );
+                DECLARE @net_str VARCHAR(30) = CONVERT(VARCHAR(30), @total_net_pay);
+                DECLARE @pay_lines NVARCHAR(MAX) = CONCAT(
+                    N'[{"account_code":"5-2100","debit":', @net_str, N',"credit":0},',
+                    N'{"account_code":"', @bank_gl_code, N'","debit":0,"credit":', @net_str, N'}]'
+                );
+                DECLARE @j_id UNIQUEIDENTIFIER, @j_no CHAR(11);
+
+                EXEC garment.sp_post_journal
+                    @factory_id     = @factory_id,
+                    @created_by     = @journal_actor,
+                    @journal_date   = @eff_paid_date,
+                    @description    = @pay_desc,
+                    @lines          = @pay_lines,
+                    @reference_type = 'PAYROLL',
+                    @reference_no   = @pay_ref_no,
+                    @journal_id     = @j_id OUTPUT,
+                    @journal_no     = @j_no OUTPUT;
+            END
+        END
+    END
 
     IF @own_tran = 1 COMMIT TRANSACTION;
 END
