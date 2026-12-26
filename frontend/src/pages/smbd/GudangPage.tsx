@@ -49,6 +49,33 @@ interface PoDetail extends PoRow {
   }>;
 }
 
+interface SupplierOffer {
+  supplier_id: string;
+  material_id: string;
+  material_label: string;
+  unit: string;
+  offer_price: number;
+  currency: string;
+  minimum_order: number;
+  lead_time_days: number;
+}
+
+interface PoSuggestionRow {
+  material_id: string;
+  material_code: string;
+  material_name: string;
+  unit: string;
+  required_qty: number;
+  stock_qty: number;
+  open_po_qty: number;
+  shortage_qty: number;
+  is_offered: boolean;
+  offer_price: number | null;
+  currency: string | null;
+  minimum_order: number | null;
+  suggested_qty: number;
+}
+
 function PurchaseOrdersTab() {
   const [rows, setRows] = useState<PoRow[]>([]);
   const [meta, setMeta] = useState<PaginationMeta>({ current_page: 1, per_page: 20, total: 0, last_page: 1 });
@@ -63,15 +90,79 @@ function PurchaseOrdersTab() {
   const [modalOpen, setModalOpen] = useState(false);
   const [supplierId, setSupplierId] = useState('');
   const [requiredDate, setRequiredDate] = useState(todayLocal());
-  const [currency, setCurrency] = useState('IDR');
-  const [items, setItems] = useState<Array<{ material_id: string; ordered_qty: string; unit_price: string }>>([
-    { material_id: '', ordered_qty: '', unit_price: '' },
+  const [orderId, setOrderId] = useState('');
+  const [items, setItems] = useState<Array<{ material_id: string; ordered_qty: string }>>([
+    { material_id: '', ordered_qty: '' },
   ]);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  // Revisi C2: harga satuan dan mata uang berasal dari harga penawaran supplier
+  const [offers, setOffers] = useState<SupplierOffer[]>([]);
+  // Revisi C4: saran jumlah pesan dari kebutuhan BOM order
+  const [suggestion, setSuggestion] = useState<PoSuggestionRow[] | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
 
   const { options: supplierOptions } = useOptions('suppliers');
-  const { options: materialOptions } = useOptions('raw-materials');
+  const { options: orderOptions } = useOptions('orders-for-po');
+
+  useEffect(() => {
+    setSuggestion(null);
+    setItems([{ material_id: '', ordered_qty: '' }]);
+    if (!supplierId) {
+      setOffers([]);
+      return;
+    }
+    let active = true;
+    smbdGet<SupplierOffer[]>('/supplier-materials', { supplier_id: supplierId, per_page: 100 })
+      .then((res) => {
+        if (active) setOffers(res.data ?? []);
+      })
+      .catch(() => {
+        if (active) setOffers([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [supplierId]);
+
+  // UUID dibandingkan tanpa membedakan huruf besar/kecil
+  const offerOf = (materialId: string) =>
+    materialId ? offers.find((o) => o.material_id.toLowerCase() === materialId.toLowerCase()) : undefined;
+  const offerOptions = offers.map((o) => ({
+    value: o.material_id,
+    label: `${o.material_label} · ${fmtNum(o.offer_price)} ${o.currency}`,
+  }));
+  // Mata uang PO mengikuti harga penawaran bahan yang dipilih (backend menolak bila berbeda-beda)
+  const pickedCurrencies = [
+    ...new Set(items.map((it) => offerOf(it.material_id)?.currency).filter((c): c is string => Boolean(c))),
+  ];
+  const poCurrency = pickedCurrencies.length === 1 ? pickedCurrencies[0] : pickedCurrencies.length > 1 ? 'campuran' : '-';
+  const poTotal = items.reduce((sum, it) => {
+    const o = offerOf(it.material_id);
+    return sum + (o ? Number(o.offer_price) * Number(it.ordered_qty || 0) : 0);
+  }, 0);
+
+  const handleSuggest = async () => {
+    if (!orderId || !supplierId) return;
+    setSuggesting(true);
+    setFormError(null);
+    try {
+      const res = await smbdGet<PoSuggestionRow[]>('/purchase-orders/suggestion', {
+        order_id: orderId,
+        supplier_id: supplierId,
+      });
+      const rows = res.data ?? [];
+      setSuggestion(rows);
+      const fill = rows.filter((r) => r.is_offered && Number(r.suggested_qty) > 0);
+      if (fill.length > 0) {
+        setItems(fill.map((r) => ({ material_id: r.material_id, ordered_qty: String(Number(r.suggested_qty)) })));
+      }
+    } catch (err) {
+      setFormError(parseApiError(err).message);
+    } finally {
+      setSuggesting(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -103,17 +194,17 @@ function PurchaseOrdersTab() {
     try {
       const res = await smbdPost<{ id: string; po_no: string }>('/purchase-orders', {
         supplier_id: supplierId,
+        order_id: orderId || null,
         required_date: requiredDate,
-        currency,
         items: items.map((i) => ({
           material_id: i.material_id,
           ordered_qty: Number(i.ordered_qty),
-          unit_price: Number(i.unit_price),
         })),
       });
       setModalOpen(false);
       setSuccessMsg(res.message ?? `PO ${res.data.po_no} berhasil dibuat.`);
-      setItems([{ material_id: '', ordered_qty: '', unit_price: '' }]);
+      setItems([{ material_id: '', ordered_qty: '' }]);
+      setSuggestion(null);
       await load();
     } catch (err) {
       setFormError(parseApiError(err).message);
@@ -281,9 +372,69 @@ function PurchaseOrdersTab() {
           {formError && <Alert variant="danger" message={formError} />}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Select label="Supplier" required value={supplierId} onChange={(e) => setSupplierId(e.target.value)} placeholder="-- Pilih Supplier --" options={supplierOptions} />
+            <Select label="Untuk Order (opsional)" value={orderId} onChange={(e) => { setOrderId(e.target.value); setSuggestion(null); }} placeholder="-- Tanpa order --" options={orderOptions} />
             <Input label="Tanggal Dibutuhkan" type="date" required value={requiredDate} onChange={(e) => setRequiredDate(e.target.value)} />
-            <Input label="Mata Uang" required maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
           </div>
+
+          {supplierId && offers.length === 0 && (
+            <Alert
+              variant="warning"
+              message="Supplier ini belum punya harga penawaran. Tambahkan dulu di Master Produksi > Harga Supplier."
+            />
+          )}
+
+          {supplierId && orderId && (
+            <div className="space-y-2">
+              <Button size="sm" variant="secondary" type="button" loading={suggesting} onClick={() => void handleSuggest()}>
+                Isi dari Kebutuhan Order (BOM)
+              </Button>
+              {suggestion && (
+                <div className="overflow-x-auto border border-line">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead className="bg-strip font-bold uppercase text-ink-muted">
+                      <tr>
+                        <th className="border-b border-line px-2 py-1.5">Bahan</th>
+                        <th className="border-b border-line px-2 py-1.5 text-right">Kebutuhan</th>
+                        <th className="border-b border-line px-2 py-1.5 text-right">Stok</th>
+                        <th className="border-b border-line px-2 py-1.5 text-right">PO Terbuka</th>
+                        <th className="border-b border-line px-2 py-1.5 text-right">Kurang</th>
+                        <th className="border-b border-line px-2 py-1.5 text-right">Min. Pesan</th>
+                        <th className="border-b border-line px-2 py-1.5 text-right">Saran</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {suggestion.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="px-2 py-3 text-center text-ink-muted">
+                            Item pada order ini belum punya BOM.
+                          </td>
+                        </tr>
+                      ) : (
+                        suggestion.map((r) => (
+                          <tr key={r.material_id} className="border-b border-line">
+                            <td className="px-2 py-1 font-mono">
+                              {r.material_code} — {r.material_name}
+                              {!r.is_offered && <span className="ml-1 text-danger">(tidak ditawarkan supplier ini)</span>}
+                            </td>
+                            <td className="px-2 py-1 text-right font-mono">{fmtNum(r.required_qty)} {r.unit}</td>
+                            <td className="px-2 py-1 text-right font-mono">{fmtNum(r.stock_qty)}</td>
+                            <td className="px-2 py-1 text-right font-mono">{fmtNum(r.open_po_qty)}</td>
+                            <td className="px-2 py-1 text-right font-mono">{fmtNum(r.shortage_qty)}</td>
+                            <td className="px-2 py-1 text-right font-mono">{r.is_offered ? fmtNum(r.minimum_order ?? 0) : '-'}</td>
+                            <td className="px-2 py-1 text-right font-mono font-bold">{fmtNum(r.suggested_qty)}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                  <div className="px-2 py-1.5 text-[11px] text-ink-muted">
+                    Kurang = kebutuhan BOM − stok bebas − PO terbuka. Saran = kekurangan, dinaikkan ke minimum pesan supplier bila lebih kecil (garment.fn_po_suggestion).
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase text-ink-muted">Item Bahan Baku</span>
@@ -291,63 +442,71 @@ function PurchaseOrdersTab() {
                 size="sm"
                 variant="secondary"
                 type="button"
-                onClick={() => setItems((prev) => [...prev, { material_id: '', ordered_qty: '', unit_price: '' }])}
+                disabled={offers.length === 0}
+                onClick={() => setItems((prev) => [...prev, { material_id: '', ordered_qty: '' }])}
               >
                 + Tambah Item
               </Button>
             </div>
-            {items.map((it, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2 items-end">
-                <div className="col-span-5">
-                  <Select
-                    label={idx === 0 ? 'Bahan Baku' : undefined}
-                    required
-                    value={it.material_id}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, material_id: v } : x)));
-                    }}
-                    placeholder="-- Pilih Bahan --"
-                    options={materialOptions}
-                  />
+            {items.map((it, idx) => {
+              const offer = offerOf(it.material_id);
+              return (
+                <div key={idx} className="grid grid-cols-12 gap-2 items-end">
+                  <div className="col-span-5">
+                    <Select
+                      label={idx === 0 ? 'Bahan Baku (yang ditawarkan supplier)' : undefined}
+                      required
+                      value={it.material_id}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, material_id: v } : x)));
+                      }}
+                      placeholder={supplierId ? '-- Pilih Bahan --' : '-- Pilih supplier dulu --'}
+                      options={offerOptions}
+                    />
+                  </div>
+                  <div className="col-span-3">
+                    <Input
+                      label={idx === 0 ? 'Qty' : undefined}
+                      type="number"
+                      min={offer ? Number(offer.minimum_order) || 0.01 : 0.01}
+                      step="any"
+                      required
+                      value={it.ordered_qty}
+                      hint={offer ? `Min. ${fmtNum(offer.minimum_order)} ${offer.unit}` : undefined}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, ordered_qty: v } : x)));
+                      }}
+                    />
+                  </div>
+                  <div className="col-span-3">
+                    <Input
+                      label={idx === 0 ? 'Harga Satuan (dari supplier)' : undefined}
+                      readOnly
+                      value={offer ? `${fmtNum(offer.offer_price)} ${offer.currency}` : ''}
+                      placeholder="otomatis"
+                    />
+                  </div>
+                  <div className="col-span-1">
+                    {items.length > 1 && (
+                      <Button size="sm" variant="danger" type="button" onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}>
+                        ×
+                      </Button>
+                    )}
+                  </div>
                 </div>
-                <div className="col-span-3">
-                  <Input
-                    label={idx === 0 ? 'Qty' : undefined}
-                    type="number"
-                    min={0.01}
-                    step="any"
-                    required
-                    value={it.ordered_qty}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, ordered_qty: v } : x)));
-                    }}
-                  />
-                </div>
-                <div className="col-span-3">
-                  <Input
-                    label={idx === 0 ? 'Harga Satuan' : undefined}
-                    type="number"
-                    min={0.01}
-                    step="any"
-                    required
-                    value={it.unit_price}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      setItems((prev) => prev.map((x, i) => (i === idx ? { ...x, unit_price: v } : x)));
-                    }}
-                  />
-                </div>
-                <div className="col-span-1">
-                  {items.length > 1 && (
-                    <Button size="sm" variant="danger" type="button" onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}>
-                      ×
-                    </Button>
-                  )}
-                </div>
+              );
+            })}
+            {pickedCurrencies.length > 1 && (
+              <Alert variant="warning" message="Bahan yang dipilih memakai mata uang berbeda. Satu PO harus satu mata uang." />
+            )}
+            {offers.length > 0 && (
+              <div className="text-right text-xs text-ink-muted">
+                Mata uang: <span className="font-mono">{poCurrency}</span> · Perkiraan total:{' '}
+                <span className="font-mono font-bold">{fmtNum(poTotal)} {poCurrency}</span>
               </div>
-            ))}
+            )}
           </div>
         </form>
       </Modal>
@@ -854,6 +1013,7 @@ function StockOpnameTab() {
   const [physicalStock, setPhysicalStock] = useState('');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const { options: rackOptions } = useOptions('rack-locations');
   const { options: materialOptions } = useOptions('raw-materials');
@@ -881,7 +1041,8 @@ function StockOpnameTab() {
     setSaving(true);
     setFormError(null);
     try {
-      await smbdPost('/stock-counts', {
+      setSuccessMsg(null);
+      const res = await smbdPost('/stock-counts', {
         location_id: locationId,
         material_id: itemKind === 'MATERIAL' ? materialId : null,
         variant_id: itemKind === 'VARIANT' ? variantId : null,
@@ -890,6 +1051,7 @@ function StockOpnameTab() {
       });
       setModalOpen(false);
       setPhysicalStock('');
+      setSuccessMsg(res.message ?? 'Hasil stock opname berhasil dicatat.');
       await load();
     } catch (err) {
       setFormError(parseApiError(err).message);
@@ -901,9 +1063,10 @@ function StockOpnameTab() {
   return (
     <Card className="space-y-4">
       {loadError && <Alert variant="danger" message={loadError} onClose={() => setLoadError(null)} />}
+      {successMsg && <Alert variant="success" message={successMsg} onClose={() => setSuccessMsg(null)} />}
       <div className="flex items-center justify-between">
         <p className="text-xs text-ink-muted">
-          Selisih hanya ditampilkan; penyesuaian stok dicatat manual lewat tab Mutasi Stok jenis PENYESUAIAN.
+          Selisih opname otomatis dicatat sebagai mutasi PENYESUAIAN (garment.sp_apply_stock_count), sehingga stok sistem mengikuti hasil hitung fisik.
         </p>
         <Button variant="primary" onClick={() => { setFormError(null); setModalOpen(true); }}>
           + Catat Stock Opname

@@ -91,6 +91,8 @@ const TABLE_GROUPS: Array<{ group: string; tables: string[] }> = [
       'journals',
       'journal_lines',
       'payrolls',
+      'payroll_settings',
+      'pph21_rates',
     ],
   },
   {
@@ -119,6 +121,9 @@ const PAYROLL_PROTECTED_COLUMNS = new Set([
   'meal_allowance',
   'transport_allowance',
   'overtime_pay',
+  'bpjs_jht_deduction',
+  'bpjs_jp_deduction',
+  'bpjs_health_deduction',
   'bpjs_deduction',
   'pph21_deduction',
   'other_deduction',
