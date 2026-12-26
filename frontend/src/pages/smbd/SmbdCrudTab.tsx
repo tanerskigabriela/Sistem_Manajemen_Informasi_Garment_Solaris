@@ -204,8 +204,9 @@ export function SmbdCrudTab({ config, note, footer }: SmbdCrudTabProps) {
       const payload: Record<string, unknown> = {};
       for (const col of formColumns) {
         if (
-          editingRow &&
-          (col.readOnlyOnEdit || config.pk.includes(col.name))
+          col.computed ||
+          (editingRow &&
+            (col.readOnlyOnEdit || config.pk.includes(col.name)))
         ) {
           continue;
         }
@@ -509,11 +510,26 @@ export function SmbdCrudTab({ config, note, footer }: SmbdCrudTabProps) {
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             {formColumns.map((col) => {
               const isLocked = Boolean(
-                editingRow &&
-                  (col.readOnlyOnEdit || config.pk.includes(col.name)),
+                col.computed ||
+                  (editingRow &&
+                    (col.readOnlyOnEdit || config.pk.includes(col.name))),
               );
               const err = fieldErrors[col.name];
               const val = formValues[col.name];
+
+              if (col.computed) {
+                return (
+                  <Input
+                    key={col.name}
+                    type="text"
+                    label={`${col.label} (Otomatis)`}
+                    disabled
+                    value={editingRow ? String(val ?? '0') : ''}
+                    placeholder="Dihitung otomatis oleh sistem"
+                    error={err}
+                  />
+                );
+              }
 
               if (col.options) {
                 return (

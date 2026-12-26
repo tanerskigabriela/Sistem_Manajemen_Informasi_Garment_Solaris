@@ -34,6 +34,13 @@ const employeesConfig: CrudConfig = {
     { name: 'phone', label: 'Telepon', type: 'string', required: true, max: 20 },
     { name: 'email', label: 'Email', type: 'string', max: 100, hideInList: true },
     { name: 'npwp', label: 'NPWP', type: 'string', max: 20, hideInList: true },
+    {
+      name: 'ptkp_status',
+      label: 'Status PTKP',
+      type: 'string',
+      required: true,
+      enum: ['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'],
+    },
     { name: 'bpjs_health_no', label: 'No. BPJS Kesehatan', type: 'string', max: 20, hideInList: true },
     { name: 'bpjs_employment_no', label: 'No. BPJS Ketenagakerjaan', type: 'string', max: 20, hideInList: true },
     { name: 'bank_name', label: 'Bank', type: 'string', max: 50, hideInList: true },
@@ -100,7 +107,7 @@ const attendancesConfig: CrudConfig = {
     { name: 'work_date', label: 'Tanggal', type: 'date', required: true, readOnlyOnEdit: true },
     { name: 'clock_in', label: 'Jam Masuk', type: 'time' },
     { name: 'clock_out', label: 'Jam Pulang', type: 'time' },
-    { name: 'overtime_hours', label: 'Lembur (Jam)', type: 'decimal', required: true, min: 0 },
+    { name: 'overtime_hours', label: 'Lembur (Jam)', type: 'decimal', computed: true },
     { name: 'attendance_status', label: 'Status', type: 'string', required: true, enum: ['HADIR', 'IZIN', 'SAKIT', 'ALPA', 'CUTI'] },
   ],
   filters: ['employee_id', 'attendance_status'],
@@ -112,6 +119,7 @@ const attendancesConfig: CrudConfig = {
 interface PayrollRow {
   employee_id: string;
   employee_name: string;
+  ptkp_status?: string;
   position_name: string;
   period_year: number;
   period_month: number;
@@ -121,6 +129,9 @@ interface PayrollRow {
   meal_allowance: number;
   transport_allowance: number;
   overtime_pay: number;
+  bpjs_jht_deduction?: number;
+  bpjs_jp_deduction?: number;
+  bpjs_health_deduction?: number;
   bpjs_deduction: number;
   pph21_deduction: number;
   other_deduction: number;
@@ -272,12 +283,29 @@ function PenggajianTab() {
                   <tr key={r.employee_id} className="border-b border-line hover:bg-strip/40">
                     <td className="px-3 py-2">
                       <div className="font-semibold text-ink">{r.employee_name}</div>
-                      <div className="text-xs text-ink-muted">{r.position_name}</div>
+                      <div className="text-xs text-ink-muted">
+                        {r.position_name}
+                        {r.ptkp_status ? ` · PTKP ${r.ptkp_status}` : ''}
+                      </div>
                     </td>
                     <td className="px-3 py-2 text-right font-mono">{fmtNum(r.base_salary)}</td>
-                    <td className="px-3 py-2 text-right font-mono">{fmtNum(allow)}</td>
+                    <td className="px-3 py-2 text-right font-mono">
+                      <div>{fmtNum(allow)}</div>
+                      <div className="text-[10px] text-ink-muted whitespace-nowrap">
+                        Jab {fmtNum(r.position_allowance)} · Mkn {fmtNum(r.meal_allowance)} · Tr {fmtNum(r.transport_allowance)}
+                      </div>
+                    </td>
                     <td className="px-3 py-2 text-right font-mono">{fmtNum(r.overtime_pay)}</td>
-                    <td className="px-3 py-2 text-right font-mono text-danger">{fmtNum(deduct)}</td>
+                    <td className="px-3 py-2 text-right font-mono text-danger">
+                      <div>{fmtNum(deduct)}</div>
+                      <div className="text-[10px] text-ink-muted whitespace-nowrap">
+                        BPJS {fmtNum(r.bpjs_deduction)}
+                        {(r.bpjs_jht_deduction || r.bpjs_jp_deduction || r.bpjs_health_deduction)
+                          ? ` (JHT ${fmtNum(r.bpjs_jht_deduction ?? 0)}, JP ${fmtNum(r.bpjs_jp_deduction ?? 0)}, Kes ${fmtNum(r.bpjs_health_deduction ?? 0)})`
+                          : ''}
+                        {' '}· PPh21 {fmtNum(r.pph21_deduction)} · Alpa {fmtNum(r.other_deduction)}
+                      </div>
+                    </td>
                     <td className="px-3 py-2 text-right font-mono font-bold">{fmtNum(r.net_pay)}</td>
                     <td className="px-3 py-2">
                       <Badge tone={r.status === 'DIBAYAR' ? 'success' : 'warning'}>
@@ -315,8 +343,10 @@ function PenggajianTab() {
         <form id="payroll-process-form" onSubmit={handleProcess} className="space-y-3.5">
           {formError && <Alert variant="danger" message={formError} />}
           <p className="text-xs text-ink-muted">
-            Menjalankan <code>garment.sp_process_payroll</code> untuk karyawan aktif berkontrak AKTIF
-            pada pabrik Anda (gaji pokok, lembur dari absensi, dan potongan BPJS 3%).
+            Menjalankan <code>garment.sp_process_payroll</code> berdasarkan master jabatan,
+            pengaturan penggajian (<code>payroll_settings</code>), absensi (hari HADIR, ALPA,
+            dan lembur dari trigger), serta tarif PPh21 (<code>pph21_rates</code> &amp; PTKP).
+            Baris PPh21 periode ini otomatis dicatat ke tabel <code>taxes</code>.
           </p>
           <Select
             label="Rekening Perusahaan"
