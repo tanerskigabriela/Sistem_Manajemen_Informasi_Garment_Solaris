@@ -28,6 +28,7 @@ export interface CrudColumn {
   enum?: string[];
   options?: string;
   readOnlyOnEdit?: boolean;
+  computed?: boolean;
   hideInList?: boolean;
   auto?: 'factory' | 'employee';
 }
@@ -144,7 +145,7 @@ function buildColumnZod(col: CrudColumn, isUpdate: boolean): ZodTypeAny {
 function buildZodSchema(cfg: CrudConfig, isUpdate: boolean) {
   const shape: Record<string, ZodTypeAny> = {};
   for (const col of cfg.columns) {
-    if (col.auto) continue;
+    if (col.auto || col.computed) continue;
     if (isUpdate && (col.readOnlyOnEdit || cfg.pk.includes(col.name))) continue;
     shape[col.name] = buildColumnZod(col, isUpdate);
   }
@@ -443,7 +444,7 @@ export function createCrudRouter(cfg: CrudConfig): Router {
         const forbiddenFields: FieldError[] = [];
         for (const key of Object.keys(body)) {
           const col = colMap.get(key);
-          if (cfg.pk.includes(key) || col?.readOnlyOnEdit) {
+          if (cfg.pk.includes(key) || col?.readOnlyOnEdit || col?.computed) {
             forbiddenFields.push({
               field: key,
               message: `Kolom ${col?.label ?? key} tidak dapat diubah.`,

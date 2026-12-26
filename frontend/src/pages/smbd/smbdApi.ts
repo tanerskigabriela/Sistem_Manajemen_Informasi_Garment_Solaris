@@ -21,6 +21,7 @@ export interface CrudColumn {
   enum?: string[];
   options?: string;
   readOnlyOnEdit?: boolean;
+  computed?: boolean;
   hideInList?: boolean;
   displayField?: string;
   auto?: 'factory' | 'employee';
