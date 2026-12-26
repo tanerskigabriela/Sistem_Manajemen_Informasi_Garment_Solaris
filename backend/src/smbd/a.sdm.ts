@@ -177,6 +177,13 @@ router.post(
       }
 
       const d = parsed.data;
+      if (d.finish_date && d.finish_date < d.start_date) {
+        throw smbdError(
+          SMBD_ERROR.VALIDATION,
+          'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
+          [{ field: 'finish_date', message: 'Tanggal selesai harus >= tanggal mulai.' }],
+        );
+      }
       const { device, ip_address } = getRequestMeta(req);
       const inserted = await withTransaction(async (tx) => {
         const actor = await getSmbdActor(tx, res);
@@ -255,7 +262,7 @@ router.patch(
       }
       const employeeId = parts[0];
       const contractSeq = Number(parts[1]);
-      if (!Number.isInteger(contractSeq) || contractSeq < 1) {
+      if (!Number.isInteger(contractSeq) || contractSeq < 1 || contractSeq > 255) {
         throw smbdError(SMBD_ERROR.NOT_FOUND);
       }
 
@@ -291,6 +298,27 @@ router.patch(
           `);
         const existing = existingRes.recordset[0];
         if (!existing) throw smbdError(SMBD_ERROR.NOT_FOUND);
+
+        const nextStart =
+          d.start_date ??
+          (existing.start_date instanceof Date
+            ? existing.start_date.toISOString().slice(0, 10)
+            : String(existing.start_date ?? '').slice(0, 10));
+        const nextFinish =
+          d.finish_date !== undefined
+            ? d.finish_date
+            : existing.finish_date
+              ? existing.finish_date instanceof Date
+                ? existing.finish_date.toISOString().slice(0, 10)
+                : String(existing.finish_date).slice(0, 10)
+              : null;
+        if (nextFinish && nextFinish < nextStart) {
+          throw smbdError(
+            SMBD_ERROR.VALIDATION,
+            'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
+            [{ field: 'finish_date', message: 'Tanggal selesai harus >= tanggal mulai.' }],
+          );
+        }
 
         if (d.base_salary !== undefined) {
           await validateSalaryRangeForEmployee(tx, employeeId, d.base_salary);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Alert,
   Badge,
@@ -161,6 +161,7 @@ function KontrakTab() {
   const [status, setStatus] = useState('AKTIF');
   const [salaryRange, setSalaryRange] = useState<SalaryRangeInfo | null>(null);
   const [loadingRange, setLoadingRange] = useState(false);
+  const rangeReqIdRef = useRef(0);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -191,25 +192,33 @@ function KontrakTab() {
   }, [loadData]);
 
   const fetchSalaryRange = async (empId: string, autoFillMin: boolean) => {
+    const reqId = ++rangeReqIdRef.current;
     if (!empId) {
       setSalaryRange(null);
+      setLoadingRange(false);
       return;
     }
     setLoadingRange(true);
     try {
       const res = await smbdGet<SalaryRangeInfo>(`/employees/${empId}/salary-range`);
+      if (reqId !== rangeReqIdRef.current) return;
       setSalaryRange(res.data);
       if (autoFillMin) {
         setBaseSalary(String(res.data.base_salary_min));
       }
     } catch {
+      if (reqId !== rangeReqIdRef.current) return;
       setSalaryRange(null);
     } finally {
-      setLoadingRange(false);
+      if (reqId === rangeReqIdRef.current) {
+        setLoadingRange(false);
+      }
     }
   };
 
   const openCreate = () => {
+    rangeReqIdRef.current += 1;
+    setLoadingRange(false);
     setEditingRow(null);
     setEmployeeId('');
     setContractType('PKWT');

@@ -1,5 +1,5 @@
 -- =============================================================================
--- 11-revisi-a.sql | Revisi SMBD Modul A (Wajib: A1–A7)
+-- 11-revisi-a.sql | Revisi SMBD Modul A (A1–A7 & A9)
 -- =============================================================================
 -- Pemilik  : Tanerski Gabriela Gienaldi (SDM, Penggajian, Jurnal)
 -- Sifat    : Idempoten — aman dijalankan berulang di database yang sudah ada
@@ -21,6 +21,9 @@
 --       baru garment.pph21_rates, dan otomatis mencatat 1 baris PPh21 di
 --       garment.taxes (reference_type = 'PAYROLL', reference_no = 'PAY-YYYY-MM').
 --   A7: Potongan lain (alpa) = (gaji pokok / hari kerja sebulan) x hari ALPA.
+--   A9: Saat @mark_paid = 1, sp_process_payroll otomatis memposting jurnal
+--       pembayaran gaji lewat garment.sp_post_journal (debit 5-2100, kredit
+--       account_code rekening Kas/Bank, ref PAY-YYYY-MM).
 --
 -- CATATAN ASUMSI:
 --   Angka tunjangan jabatan, tarif makan/transport, batas upah JP & BPJS Kes,
